@@ -1,0 +1,9 @@
+{
+  "name": "Tutorial 01.01 - Local",
+  "values": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "default", "enabled": true },
+    { "key": "username", "value": "user", "type": "default", "enabled": true },
+    { "key": "password", "value": "paste-the-generated-password-here", "type": "secret", "enabled": true }
+  ],
+  "_postman_variable_scope": "environment"
+}
