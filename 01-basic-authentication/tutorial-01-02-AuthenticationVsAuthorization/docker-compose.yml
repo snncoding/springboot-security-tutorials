@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: tutorial-01-02-authentication-vs-authorization
+    container_name: tutorial-01-02-authentication-vs-authorization
+    ports:
+      - "8080:8080"
+    environment:
+      # Overrides spring.security.user.password from application.properties (relaxed binding).
+      # Change it here instead of baking a different password into the image.
+      SPRING_SECURITY_USER_PASSWORD: alice-password
+    # No database in this step.

@@ -8,7 +8,7 @@ README, PDF guide, docs, tests, Swagger UI, Postman collection and Docker setup.
 
 | # | Module | Steps |
 |---|---|---|
-| 01 | Basic Authentication | [01.01 Default Security](01-basic-authentication/tutorial-01-01-DefaultSecurity) |
+| 01 | Basic Authentication | [01.01 Default Security](01-basic-authentication/tutorial-01-01-DefaultSecurity), [01.02 Authentication vs Authorization](01-basic-authentication/tutorial-01-02-AuthenticationVsAuthorization) |
 | 02 | Form Login Authentication | coming soon |
 | 03 | JWT Authentication | coming soon |
 | 04 | JWT Refresh Token | coming soon |

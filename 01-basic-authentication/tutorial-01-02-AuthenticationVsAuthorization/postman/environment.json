@@ -1,0 +1,24 @@
+{
+  "name": "Tutorial 01.02 - Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "username",
+      "value": "alice",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "password",
+      "value": "alice-password",
+      "type": "secret",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
