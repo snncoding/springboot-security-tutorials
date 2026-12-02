@@ -7,6 +7,7 @@ What Spring Security does to a Spring Boot application before you write a single
 | Material | Where |
 |---|---|
 | Full guide (PDF) | [pdf/tutorial-01-01-guide.pdf](pdf/tutorial-01-01-guide.pdf) |
+| Full guide (PDF, Turkish) | [pdf/tutorial-01-01-guide-tr.pdf](pdf/tutorial-01-01-guide-tr.pdf) |
 | Postman | [postman/collection.json](postman/collection.json), [postman/environment.json](postman/environment.json) |
 | Extra docs | [docs/](docs/) |
 
@@ -274,7 +275,7 @@ tutorial-01-01-DefaultSecurity/
 ├── README.md                       this guide in Markdown (same chapters)
 ├── pom.xml                         dependencies; spring-boot-starter-security is the lesson
 ├── mvnw, mvnw.cmd, .mvn/           Maven wrapper: no local Maven installation needed
-├── Dockerfile                      two-stage image build
+├── Dockerfile                      runs the jar built by ./mvnw package
 ├── docker-compose.yml              runs the image on port 8080
 ├── postman/
 │   ├── collection.json             7 requests with test scripts
@@ -285,7 +286,8 @@ tutorial-01-01-DefaultSecurity/
 │   ├── annotations.md              every annotation and property
 │   └── interview-questions.md      questions with answers
 ├── database/schema/README.md       no database in this step
-├── pdf/tutorial-01-01-guide.pdf    this guide
+├── pdf/tutorial-01-01-guide.pdf    this guide (English)
+├── pdf/tutorial-01-01-guide-tr.pdf this guide (Turkish)
 └── src/
     ├── main/java/com/snncoding/security/defaultsecurity/
     │   ├── DefaultSecurityApplication.java
@@ -993,27 +995,20 @@ Because the database is a file under `./database/`, its content survives restart
 ### Dockerfile
 
 ```dockerfile
-# Build stage: compile and package the application with the Maven wrapper
-FROM eclipse-temurin:21-jdk AS build
-WORKDIR /workspace
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
-COPY src/ src/
-RUN ./mvnw -B -q package -DskipTests
-
-# Run stage: only the JRE and the jar, running as a non-root user
+# Build the jar first on your machine:  ./mvnw package
+# This image only runs that jar: a JRE, the jar and a non-root user.
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 1001 spring
-COPY --from=build /workspace/target/*.jar app.jar
+COPY target/*.jar app.jar
 USER spring
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 ```
 
-- **Two stages.** The JDK and Maven are needed to build, not to run. The final image contains only the JRE and the jar, which makes it smaller and gives attackers fewer tools.
-- **Dependency layer.** `pom.xml` is copied and dependencies downloaded before the sources, so Docker reuses that layer when only code changes.
+- **Build first, then the image.** `./mvnw package` compiles, runs the tests and writes the jar to `target/`. The Dockerfile only copies that jar. No Maven wrapper, `pom.xml` or source code goes into the image, and Docker never downloads dependencies.
+- **Only the jar in the build context.** `.dockerignore` excludes everything (`*`) and lets one pattern back in (`!target/*.jar`), so sources, docs and the PDF never reach Docker.
+- **Small runtime image.** The image holds only the JRE and the jar, no JDK or build tools. It is smaller and gives attackers fewer tools.
 - **Non-root user.** If the application is ever compromised, the attacker does not get root inside the container.
 
 ### docker-compose.yml
@@ -1035,6 +1030,7 @@ This step needs none. Any Spring property can be set as an environment variable 
 ### Running locally
 
 ```bash
+./mvnw package
 docker compose up --build
 docker compose logs app | grep "generated security password"
 curl -u user:<password> http://localhost:8080/api/hello
