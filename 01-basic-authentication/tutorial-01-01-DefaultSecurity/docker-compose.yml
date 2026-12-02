@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    image: tutorial-01-01-default-security
+    container_name: tutorial-01-01-default-security
+    ports:
+      - "8080:8080"
+    # No database in this step. The generated password is printed in the container log:
+    #   docker compose logs app | grep "generated security password"
