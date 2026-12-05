@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: tutorial-01-05-http-basic
+    container_name: tutorial-01-05-http-basic
+    ports:
+      - "8080:8080"
+    # No environment variables for the users: they are defined in code (UserConfig), as BCrypt hashes.
+    # HTTP Basic sends passwords readable in every request: in production, put TLS in front (Chapter 15).
+    # SPRING_SECURITY_USER_* would be ignored, because our UserDetailsService bean
+    # makes Spring Boot's default user disappear.
+    # No database in this step.
