@@ -1,0 +1,3 @@
+# The image only needs the packaged jar; keep everything else out of the build context.
+*
+!target/*.jar
