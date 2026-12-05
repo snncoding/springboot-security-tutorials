@@ -1,0 +1,48 @@
+{
+  "name": "Tutorial 01.03 - Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "aliceUsername",
+      "value": "alice",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "alicePassword",
+      "value": "alice-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "bobUsername",
+      "value": "bob",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bobPassword",
+      "value": "bob-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "carolUsername",
+      "value": "carol",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "carolPassword",
+      "value": "carol-password",
+      "type": "secret",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

@@ -6,7 +6,7 @@ What Spring Security does to a Spring Boot application before you write a single
 
 | Material | Where |
 |---|---|
-| Full guide (PDF) | [pdf/tutorial-01-01-guide.pdf](pdf/tutorial-01-01-guide.pdf) |
+| Full guide (PDF, English) | [pdf/tutorial-01-01-guide.pdf](pdf/tutorial-01-01-guide.pdf) |
 | Full guide (PDF, Turkish) | [pdf/tutorial-01-01-guide-tr.pdf](pdf/tutorial-01-01-guide-tr.pdf) |
 | Postman | [postman/collection.json](postman/collection.json), [postman/environment.json](postman/environment.json) |
 | Extra docs | [docs/](docs/) |
@@ -20,57 +20,82 @@ Quick start:
 
 ## Table of Contents
 
-- [1. Introduction](#1-introduction)
-- [2. Learning Objectives](#2-learning-objectives)
-- [3. Key Concepts](#3-key-concepts)
-- [4. Project Overview](#4-project-overview)
-- [5. Folder Structure](#5-folder-structure)
-- [6. Step-by-Step Implementation](#6-step-by-step-implementation)
-- [7. Source Code Deep Dive](#7-source-code-deep-dive)
-- [8. Spring Internals](#8-spring-internals)
-- [9. Database Design](#9-database-design)
-- [10. Swagger/OpenAPI Guide](#10-swaggeropenapi-guide)
-- [11. H2 Database Guide](#11-h2-database-guide)
-- [12. Docker Guide](#12-docker-guide)
-- [13. Testing Guide](#13-testing-guide)
-- [14. Common Mistakes](#14-common-mistakes)
-- [15. Production Considerations](#15-production-considerations)
-- [16. Interview Preparation](#16-interview-preparation)
-- [17. Hands-On Exercises](#17-hands-on-exercises)
-- [18. Further Reading](#18-further-reading)
-- [19. Summary](#19-summary)
-- [20. Next Tutorial](#20-next-tutorial)
+- [Part 1 · Discover](#part-1--discover)
+  - [1. The Story](#1-the-story)
+  - [2. What We Are Building](#2-what-we-are-building)
+  - [3. See the Final Result First](#3-see-the-final-result-first)
+- [Part 2 · Build](#part-2--build)
+  - [4. Project Setup](#4-project-setup)
+  - [5. Step-by-Step Implementation](#5-step-by-step-implementation)
+  - [6. Verify the Behaviour](#6-verify-the-behaviour)
+- [Part 3 · Understand](#part-3--understand)
+  - [7. Core Concepts](#7-core-concepts)
+  - [8. Source Code Deep Dive](#8-source-code-deep-dive)
+  - [9. Spring Security Internals](#9-spring-security-internals)
+- [Part 4 · Run and Test](#part-4--run-and-test)
+  - [10. Swagger/OpenAPI Guide](#10-swaggeropenapi-guide)
+  - [11. Database and H2 Guide](#11-database-and-h2-guide)
+  - [12. Docker Guide](#12-docker-guide)
+  - [13. Testing Guide](#13-testing-guide)
+- [Part 5 · Produce](#part-5--produce)
+  - [14. Common Mistakes](#14-common-mistakes)
+  - [15. Production Considerations](#15-production-considerations)
+  - [16. Interview Preparation](#16-interview-preparation)
+- [Part 6 · Practice](#part-6--practice)
+  - [17. Hands-On Exercises](#17-hands-on-exercises)
+  - [18. Summary](#18-summary)
+  - [19. Further Reading](#19-further-reading)
+  - [20. Next Tutorial](#20-next-tutorial)
 - [Appendix A: Annotation Reference](#appendix-a-annotation-reference)
 - [Appendix B: Class Reference](#appendix-b-class-reference)
 
-## 1. Introduction
+## Part 1 · Discover
 
-### The problem
+Before any code: the problem, the people involved, and what the finished application does.
 
-Every web application answers requests. Without protection, it answers *anybody*: a customer, a competitor, a search engine crawler, or a script that tries thousands of URLs per second. Before an application can decide *what* a caller may do, it must first know *who* the caller is. This is the job of **authentication**.
+## 1. The Story
 
-Writing authentication by hand is surprisingly hard. You need to read credentials from the request, compare passwords safely, remember the user between requests, reject callers who are not logged in, protect forms against cross-site request forgery, add the right response headers, and do all of this for every single URL without forgetting one. A single forgotten endpoint is enough for a data leak.
+### Friday afternoon at the bookshop
 
-### Why this solution was created
+A small online bookshop is building a back-office REST API. Its first version has three endpoints: a greeting, a status check and an echo service that the team uses to try out requests. Nobody has thought about security yet. The API runs on a test server in the office network, "just for now".
 
-Spring Security is the standard security framework of the Spring ecosystem. It sits in front of your application as a chain of servlet filters and handles authentication, authorization and protection against common attacks. Spring Boot adds one more idea on top: **secure by default**. As soon as Spring Security is on the classpath, Spring Boot switches it on with safe defaults. You do not opt in to security; you opt out of specific parts of it.
+On Friday afternoon a contractor connects a laptop to the office Wi-Fi. A script on that laptop scans the network for open web servers, finds the API, and calls every URL it can guess. Every call answers `200 OK`. Nothing bad happens this time, because the API holds no real data yet. But the team lead, Bob, asks the obvious question on Monday morning: *"What would have happened if the order data had already been there?"*
 
-This tutorial explores exactly those defaults. We write a tiny REST API, add one dependency and nothing else, and then study what changed. Everything you will configure in later tutorials (users, password encoders, filter chains, entry points) already exists here in its default form. Understanding the defaults first makes every later customisation easier, because you will know what you are replacing.
+The developer, Alice, adds one dependency to `pom.xml`: `spring-boot-starter-security`. No configuration, no code. She restarts the application, and the same script now gets `401 Unauthorized` on every URL.
 
-### Real world business examples
+One line changed the behaviour of the whole application. This tutorial is about understanding exactly what that line switched on.
+
+### Why the problem exists
+
+Every web application answers requests. Without protection it answers *anybody*: a customer, a competitor, a search engine crawler, or a script that tries thousands of URLs per second. Before an application can decide *what* a caller may do, it must first know *who* the caller is. This is the job of **authentication**.
+
+Writing authentication by hand is surprisingly hard. You need to read credentials from the request, compare passwords safely, remember the user between requests, reject callers who are not logged in, protect forms against forged requests, add the right response headers, and do all of this for every single URL without forgetting one. A single forgotten endpoint is enough for a data leak.
+
+> **An everyday analogy**
+>
+> An office building without a reception desk lets anybody walk in. Spring Boot's default security is the reception desk that appears the moment you install it: everybody must show a badge. It does not yet know who works on which floor. That comes later.
+
+### What happens if we ignore it
+
+- **Data leaks.** An open endpoint is found by scanners within hours of being reachable. Order data, customer addresses, internal reports: whatever the API returns, the scanner keeps.
+- **Unwanted changes.** An open `POST` or `DELETE` endpoint lets anybody change data, not just read it.
+- **Forgotten endpoints.** When security is added endpoint by endpoint, the one that is forgotten becomes the vulnerability. Security that is on by default fails safe.
+- **Compliance.** Regulations such as GDPR require that personal data is protected against unauthorised access. "We had not switched it on yet" is not a defence.
+
+### Real-world examples
 
 - **Internal admin tool.** A team builds a small Spring Boot tool to view orders. A developer adds Spring Security to "do it later". From that moment the tool is no longer open on the company network, even before anyone writes a login page.
 - **Prototype for a client demo.** A startup shows a prototype to an investor over the internet. The generated password gives quick protection for the demo day, while the real user management is still being built.
 - **Upgrading a legacy service.** A team adds Spring Security to an existing service and suddenly every integration test fails with 401. Knowing the defaults explains the failures in minutes instead of hours.
 
-### Common use cases for the default configuration
+### Common use cases
 
 - Learning and experimenting with Spring Security.
 - Local development, before real users and roles exist.
 - Short-lived prototypes and demos that must not be completely open.
 - A starting point from which you replace one default after another.
 
-### When NOT to use it
+### When NOT to use what we build here
 
 > **Never in production**
 >
@@ -78,92 +103,35 @@ This tutorial explores exactly those defaults. We write a tiny REST API, add one
 
 Also avoid it for any service with more than one kind of user, any service behind an API gateway that already authenticates callers, and any stateless token-based API (JWT, OAuth2). All of these need their own configuration, which this series builds step by step.
 
-## 2. Learning Objectives
+> **The question for this tutorial**
+>
+> Alice added one line and wrote no security code at all. So who is allowed into the API now, with which password, and how does a browser get in when it cannot type a password into curl?
 
-After completing this tutorial you will understand:
+## 2. What We Are Building
 
-1. **Auto-configuration of security.** What Spring Boot creates when `spring-boot-starter-security` is on the classpath, and which auto-configuration classes are responsible.
-2. **The default user.** Where the user `user` and its generated password come from, how the password is stored (`{noop}`) and why it changes on every restart.
-3. **Authentication with HTTP Basic.** How a client sends credentials in the `Authorization` header and how the server answers with `200` or `401`.
-4. **Entry points.** Why a browser is redirected to `/login` while `curl` receives `401` for the same URL.
-5. **The generated login page.** Which filters produce `/login` and `/logout` without any HTML in the project.
-6. **CSRF protection.** Why a `POST` with valid credentials is rejected, and why a real server shows `401` where a MockMvc test shows `403`.
-7. **Security headers.** Which headers are added to every response and what each one prevents.
-8. **The filter chain.** The 16 default filters, their order and the role of the most important ones.
-9. **Testing secured endpoints.** How to test all of the above with MockMvc and a hand-built HTTP Basic header.
-10. **Production readiness.** Why the default configuration must be replaced before going live, and what replaces it in later tutorials.
+### Learning objectives
 
-## 3. Key Concepts
+After this tutorial you will be able to:
 
-This chapter explains every concept used in the tutorial. None of them is assumed; read them in order, because later concepts build on earlier ones.
+1. Explain what Spring Boot switches on when `spring-boot-starter-security` is on the classpath, and which auto-configuration classes do it.
+2. Find the generated password, explain how it is stored (`{noop}`) and why it changes on every restart.
+3. Call a protected API with HTTP Basic and predict whether the answer is `200`, `401` or a redirect to `/login`.
+4. Explain why a `POST` with valid credentials is rejected, and why a real server shows `401` where a MockMvc test shows `403`.
+5. Name the default security headers and what each one prevents.
+6. Read the 16 default filters in order and point to the ones that made each decision.
+7. Test all of the above with MockMvc and a hand-built HTTP Basic header.
 
-### Authentication
+### Actors
 
-**Authentication** answers the question *"who are you?"*. The caller presents something that proves its identity (usually a user name and password) and the server checks it. If the check succeeds, the caller is *authenticated*. In this tutorial the only identity that exists is the user `user`.
+| Actor | Credentials | In the story |
+| --- | --- | --- |
+| Anonymous API client | none | The contractor's scanning script, or curl without `-u`. |
+| Anonymous browser | none | Somebody who types the API address into a browser. |
+| The default user | `user` / generated password from the log | Alice, testing the API after the change. |
+| Caller with a wrong password | `user` / `wrong` | A typo, or yesterday's password after a restart. |
+| Unknown user | `admin` / anything | Somebody guessing user names. |
 
-### Authorization
-
-**Authorization** answers the question *"what may you do?"*. It happens after authentication. The default rule of Spring Boot is the simplest possible authorization rule: *any authenticated user may do anything; anonymous users may do nothing*. Tutorial 01.02 contrasts the two concepts in detail.
-
-### Principal
-
-The **principal** is the authenticated identity itself, for example the user `user`. In Spring Security the principal is usually a `UserDetails` object that carries the user name, the (encoded) password, the account flags and the granted authorities.
-
-### Credentials
-
-**Credentials** are the secret the caller uses to prove its identity: here, the generated password. After a successful login Spring Security erases the credentials from the `Authentication` object so that the password does not stay in memory longer than needed.
-
-### Authentication object
-
-`Authentication` is the Spring Security interface that represents a login attempt *and* its result. Before authentication it holds the raw user name and password (`UsernamePasswordAuthenticationToken`, not yet authenticated). After authentication it holds the principal, the authorities and the flag `isAuthenticated() == true`. An anonymous caller is represented by an `AnonymousAuthenticationToken`.
-
-### Security Context
-
-The **SecurityContext** holds the `Authentication` of the current request. It is stored in the `SecurityContextHolder`, which by default uses a `ThreadLocal`, so any code running on the request thread can ask "who is calling?". Tutorial 01.09 explores this in depth.
-
-### UserDetailsService
-
-A `UserDetailsService` loads a user by name. It has exactly one method: `loadUserByUsername(String)`. Spring Boot creates an `InMemoryUserDetailsManager` that knows one user. Later tutorials replace it with in-memory users of your own (01.03) and with a database (02.07).
-
-### Password storage format
-
-Spring Security stores passwords in the form `{id}encodedPassword`. The prefix names the algorithm, for example `{bcrypt}`. The generated password is stored as `{noop}<uuid>`, where `noop` means *no operation*: plain text. This is acceptable for a throw-away development password and nothing else. Tutorial 01.04 covers `PasswordEncoder`.
-
-### Security Filter Chain
-
-A **servlet filter** is code that runs before (and after) a request reaches your controller. A **SecurityFilterChain** is an ordered list of such filters, each with one responsibility: write headers, check CSRF tokens, read HTTP Basic credentials, reject unauthenticated callers, and so on. Spring Boot registers one default chain that matches every request.
-
-### DelegatingFilterProxy and FilterChainProxy
-
-The servlet container (Tomcat) knows nothing about Spring beans. `DelegatingFilterProxy` is a plain servlet filter registered in Tomcat that forwards every request to the Spring bean named `springSecurityFilterChain`. That bean is a `FilterChainProxy`, which picks the matching `SecurityFilterChain` and runs its filters.
-
-### Form login
-
-Form login is the classic HTML login: a page with a user name and password field that posts to `/login`. On success the server stores the authentication in the HTTP session and the browser keeps a `JSESSIONID` cookie. Spring Security generates the page itself when you have not provided one. Module 02 is dedicated to form login.
-
-### HTTP Basic
-
-HTTP Basic is the simplest HTTP authentication scheme (RFC 7617). The client sends `Authorization: Basic base64(username:password)` with every request. Base64 is *encoding*, not encryption: anybody who sees the header can decode the password. HTTP Basic is therefore only acceptable over HTTPS. Tutorial 01.05 explains it in detail.
-
-### Authentication entry point
-
-When an anonymous caller requests a protected resource, Spring Security asks an `AuthenticationEntryPoint` to *start* authentication. The form login entry point redirects to `/login`; the HTTP Basic entry point answers `401` with a `WWW-Authenticate: Basic` header. With both enabled, Spring Security chooses one per request. Tutorial 01.12 shows how to write your own.
-
-### CSRF
-
-**Cross-site request forgery** tricks a logged-in browser into sending a state-changing request (for example a money transfer) from a malicious page. Because the browser sends session cookies automatically, the server cannot tell the forged request apart from a real one. Spring Security defends against this with a secret **CSRF token** that must accompany every `POST`, `PUT`, `PATCH` and `DELETE`. It is enabled by default. Tutorial 02.12 and module 15 cover it fully.
-
-### Security headers
-
-Some attacks are prevented by the browser itself, if the server sends the right response headers. Spring Security adds a safe set by default: `X-Content-Type-Options`, `X-Frame-Options`, `Cache-Control`, `X-XSS-Protection` and, over HTTPS, `Strict-Transport-Security`. Module 23 is about headers.
-
-### Auto-configuration
-
-Spring Boot **auto-configuration** creates beans for you based on what is on the classpath and what you have already defined. Every default in this tutorial is created by an auto-configuration class that *backs off* as soon as you define the same kind of bean yourself. That is the key to customising Spring Security: you replace a default by declaring your own bean.
-
-## 4. Project Overview
-
-The finished project is a Spring Boot 4.2 application with three REST endpoints, Swagger UI and the default security. It runs on Java 21 and is built with the Maven wrapper.
+### Endpoints
 
 | Endpoint | Purpose | Result without credentials | Result with credentials |
 | --- | --- | --- | --- |
@@ -173,7 +141,55 @@ The finished project is a Spring Boot 4.2 application with three REST endpoints,
 | `GET /login`, `/logout` | Generated pages | 200 | 200 |
 | `/swagger-ui.html`, `/v3/api-docs` | API documentation | 401 / 302 | 200 |
 
-### Architecture diagram
+Three endpoints are ours (`/api/**`); the others come from Spring Security (`/login`, `/logout`) and from springdoc (Swagger UI). The second column of the first table already shows the surprise of this tutorial: an endpoint named "public" is not public.
+
+### Expected behaviour, in plain words
+
+- Every URL, whatever its name, now needs a login. Without one, an API client gets **401** and a browser is sent to a login page.
+- Exactly one user exists, called `user`. Its password is printed in the log at startup and is different after every restart.
+- A wrong password and an unknown user name get the same answer: 401.
+- A `POST` is refused even with the right password, because a second protection (CSRF) is switched on as well.
+- Every answer carries a set of security headers.
+
+### Where this tutorial sits
+
+|  | Tutorial | What it adds |
+| --- | --- | --- |
+| Previous | none | This is the first tutorial of the series. |
+| **This** | **01.01 Default Security** | **One dependency, everything locked: one generated user, login page, HTTP Basic, CSRF, headers.** |
+| Next | 01.02 Authentication vs Authorization | A known user with a role, first access rules, 401 versus 403. |
+
+### The reader's view
+
+```mermaid
+flowchart TB
+    subgraph YOU ["What you do"]
+        A["Call any URL"]
+    end
+    subgraph APP ["What the application checks"]
+        Q1{"Login sent?"}
+        Q2{"Login correct?"}
+        Q3{"Browser?"}
+    end
+    subgraph SEE ["What you see"]
+        R200["200<br/>the data"]
+        R401["401<br/>log in first"]
+        R302["302<br/>to the login page"]
+    end
+    A --> Q1
+    Q1 -- "yes" --> Q2
+    Q2 -- "yes" --> R200
+    Q2 -- "no" --> R401
+    Q1 -- "no" --> Q3
+    Q3 -- "yes" --> R302
+    Q3 -- "no" --> R401
+```
+
+*Figure 2.1 - Reader perspective. One question decides everything: is there a correct login?*
+
+Read the diagram from the top. The application does not care which URL you call. It only asks whether you sent a correct login, and, if you did not, whether you are a browser that can be shown a login page.
+
+### High-level architecture
 
 ```mermaid
 flowchart TB
@@ -187,88 +203,144 @@ flowchart TB
     SFC -. "loads user" .-> UDS["InMemoryUserDetailsManager<br/>user / generated password"]
 ```
 
-*Figure 4.1 - Architecture. Every request passes the security filters before it reaches Spring MVC.*
+*Figure 2.2 - Architecture. Every request passes the security filters before it reaches Spring MVC.*
 
-### Component diagram
+Our code is only the controller at the bottom. Everything between Tomcat and the controller was created by Spring Boot when the security starter appeared on the classpath. Chapter 9 opens each box.
 
-```mermaid
-flowchart TB
-    SP["SecurityProperties"]:::boot --> UDSAC["UserDetailsService-<br/>AutoConfiguration"]:::boot
-    UDSAC --> IMUDM["InMemoryUserDetailsManager"]:::sec
-    AM["AuthenticationManager"]:::sec --> IMUDM
-    SFAC["SecurityFilter-<br/>AutoConfiguration"]:::boot --> DFP["DelegatingFilterProxy"]:::sec
-    DFP --> FCP["FilterChainProxy"]:::sec
-    SAC["Security-<br/>AutoConfiguration"]:::boot --> FCP
-    SWSC["SpringBootWeb-<br/>SecurityConfiguration"]:::boot --> CHAIN["SecurityFilterChain"]:::sec
-    FCP --> CHAIN
-    CHAIN -. "uses" .-> AM
-    CHAIN -->|"allowed requests"| HC["HelloController"]:::ours
-    HC --> DTO["DTO records"]:::ours
-    OAC["OpenApiConfig"]:::ours
-    classDef boot fill:#e3edf2,stroke:#2e6e8e
-    classDef sec fill:#eef3ef,stroke:#5fa035
-    classDef ours fill:#fbeee3,stroke:#d9822b
+## 3. See the Final Result First
+
+This is what the finished application does. You will run the same commands yourself in Chapter 5; for now, read the answers. Each block shows the request, the status code and the important part of the response.
+
+### What the log says at startup
+
+```text
+WARN ... UserDetailsServiceAutoConfiguration :
+
+Using generated security password: 8e557245-73e2-4286-969a-ff57fe326336
+
+This generated password is for development use only. Your security configuration
+must be updated before running your application in production.
 ```
 
-*Figure 4.2 - Components. Blue: Spring Boot auto-configuration. Green: Spring Security beans it creates. Orange: the only code we wrote.*
+Nobody wrote this password. Spring Boot generated it, and it will be different after the next restart.
 
-### Request flow diagram
+### What succeeds
 
-```mermaid
-flowchart TD
-    R["Incoming request"] --> CSRF{"POST/PUT/PATCH/DELETE<br/>without CSRF token?"}
-    CSRF -- yes --> D403["403 from CsrfFilter<br/>(client sees 401 after /error forward)"]
-    CSRF -- no --> BASIC{"Authorization: Basic<br/>header present?"}
-    BASIC -- "yes, valid" --> OK["Authenticated"]
-    BASIC -- "yes, invalid" --> D401["401"]
-    BASIC -- no --> ANON["Anonymous user"]
-    ANON --> EP{"Accepts text/html?"}
-    EP -- yes --> LOGIN["302 redirect to /login"]
-    EP -- no --> B401["401 + WWW-Authenticate: Basic"]
-    OK --> CTRL["HelloController"] --> R200["200 JSON"]
+```bash
+# The default user with the generated password
+curl -i -u user:8e557245-73e2-4286-969a-ff57fe326336 http://localhost:8080/api/hello
+HTTP/1.1 200
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+{"message":"Hello, you are authenticated!"}
+
+# The generated login page needs no login
+curl -i http://localhost:8080/login
+HTTP/1.1 200
+...<h2 class="form-signin-heading">Please sign in</h2>...
 ```
 
-*Figure 4.3 - Request flow. The same URL produces four different outcomes.*
+Look at the headers of the first answer: nobody asked for them, yet they are there. Chapter 5, step 8 explains each one.
 
-### Security flow diagram
+### What is rejected
 
-```mermaid
-flowchart TB
-    A["HeaderWriterFilter<br/>adds headers"] --> B["CsrfFilter<br/>checks token"]
-    B --> C["UsernamePasswordAuthenticationFilter<br/>POST /login"]
-    C --> D["BasicAuthenticationFilter<br/>Authorization header"]
-    D --> E["AnonymousAuthenticationFilter<br/>fallback identity"]
-    E --> F["ExceptionTranslationFilter<br/>401 / 302 / 403"]
-    F --> G["AuthorizationFilter<br/>authenticated?"]
-    G --> H["Controller"]
+```bash
+# No login at all
+curl -i http://localhost:8080/api/hello
+HTTP/1.1 401
+WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+
+# Wrong password, or a user that does not exist: the same answer
+curl -i -u user:wrong http://localhost:8080/api/hello
+HTTP/1.1 401
+curl -i -u admin:admin http://localhost:8080/api/hello
+HTTP/1.1 401
+
+# An endpoint that is called "public"
+curl -i http://localhost:8080/api/public/status
+HTTP/1.1 401
+
+# A POST with the correct password
+curl -i -u user:8e557245-... -H "Content-Type: application/json" -d '{"text":"hi"}' http://localhost:8080/api/echo
+HTTP/1.1 401
 ```
 
-*Figure 4.4 - Security flow through the filters that matter in this tutorial.*
+The last two answers are the surprises of this tutorial. A path name means nothing to Spring Security, and a `POST` fails even with the right password. Both are explained step by step in Chapter 5.
 
-### Sequence diagram
+### In a browser
 
-```mermaid
-sequenceDiagram
-    participant C as curl
-    participant B as BasicAuthenticationFilter
-    participant M as AuthenticationManager
-    participant U as InMemoryUserDetailsManager
-    participant A as AuthorizationFilter
-    participant H as HelloController
-    C->>B: GET /api/hello + Basic header
-    B->>M: authenticate(user, password)
-    M->>U: loadUserByUsername("user")
-    U-->>M: UserDetails(user, {noop}uuid)
-    M-->>B: authenticated token
-    B->>B: SecurityContextHolder.setContext(...)
-    B->>A: next filter
-    A->>H: access granted
-    H-->>C: 200 + greeting JSON
+A browser asks for `text/html`, and gets a friendlier answer: instead of a bare 401 it is redirected (`302`) to `/login`, a sign-in page that Spring Security generates itself. After signing in, the browser is sent back to the page it originally asked for.
+
+```bash
+curl -i -H "Accept: text/html" http://localhost:8080/api/hello
+HTTP/1.1 302
+Location: http://localhost:8080/login
 ```
 
-*Figure 4.5 - Successful HTTP Basic request.*
+> *Screenshot placeholder: the generated "Please sign in" page at /login*
 
-## 5. Folder Structure
+### The whole picture
+
+| Request | No login | Browser, no login | Correct login | Wrong password |
+| --- | --- | --- | --- | --- |
+| `GET /api/hello` | 401 | 302 | 200 | 401 |
+| `GET /api/public/status` | 401 | 302 | 200 | 401 |
+| `POST /api/echo` | 401 | 401 | **401** | 401 |
+| `GET /login` | 200 | 200 | 200 | 200 |
+| `GET /v3/api-docs` | 401 | 302 | 200 | 401 |
+
+This table is the target of the tutorial. By the end of Chapter 6 you will be able to explain every cell, including the bold one.
+
+> **Checkpoint #1**
+>
+> **Question.** The endpoint `/api/public/status` has the word "public" in its path. Why does a call without a login still get 401?
+>
+> **Answer.** Because the default rule does not look at paths at all. It says: every request must be authenticated. Which paths are open is a decision only you can make, in your own security configuration (01.02 and 01.06). Spring Security never guesses it from a name.
+
+## Part 2 · Build
+
+Build the application in small steps, see progress after each one, and check every row of the behaviour matrix.
+
+## 4. Project Setup
+
+The project is a plain Spring Boot web application. The lesson of this tutorial is a single dependency; everything else is the usual setup of the series.
+
+### Technology stack
+
+| Technology | Version | Role in this tutorial |
+| --- | --- | --- |
+| Java | 21 | Language; records for the JSON shapes. |
+| Spring Boot | 4.2 | Auto-configuration: creates every security default you will observe. |
+| Spring Security | 7.x (managed by Boot) | Filters, default user, login page, CSRF, headers. |
+| springdoc-openapi | 3.2.1 | Swagger UI and the OpenAPI document. |
+| Maven wrapper | 3.9 | Build without a local Maven installation. |
+
+### Dependencies
+
+| Dependency | What it adds | Why we need it |
+| --- | --- | --- |
+| `spring-boot-starter-webmvc` | Spring MVC, embedded Tomcat, Jackson | The REST endpoints. |
+| `spring-boot-starter-security` | Spring Security core, config and web, plus Boot's security auto-configuration | **The lesson.** Added in step 3, so that you see the application before and after. |
+| `springdoc-openapi-starter-webmvc-ui` | Swagger UI, `/v3/api-docs` | Trying the API in a browser (Chapter 10). |
+| `spring-boot-starter-webmvc-test` | JUnit 5, AssertJ, MockMvc | The tests (Chapter 13). |
+
+> **Not yet: spring-security-test**
+>
+> The helpers from `spring-security-test` (`@WithMockUser`, `httpBasic()`, `csrf()`) arrive in 01.14. Until then the tests build the `Authorization` header by hand, so you can see exactly what travels over the wire.
+
+### Configuration
+
+```properties
+spring.application.name=tutorial-01-01-default-security
+springdoc.swagger-ui.path=/swagger-ui.html
+springdoc.api-docs.path=/v3/api-docs
+#logging.level.org.springframework.security=TRACE
+```
+
+There is no `spring.security.*` property, on purpose. Every security behaviour in this tutorial is a default.
+
+### Folder structure
 
 ```text
 tutorial-01-01-DefaultSecurity/
@@ -286,8 +358,8 @@ tutorial-01-01-DefaultSecurity/
 │   ├── annotations.md              every annotation and property
 │   └── interview-questions.md      questions with answers
 ├── database/schema/README.md       no database in this step
-├── pdf/tutorial-01-01-guide.pdf    this guide (English)
-├── pdf/tutorial-01-01-guide-tr.pdf this guide (Turkish)
+├── docx/tutorial-01-01-guide.docx  this guide (English)
+├── docx/tutorial-01-01-guide-tr.docx this guide (Turkish)
 └── src/
     ├── main/java/com/snncoding/security/defaultsecurity/
     │   ├── DefaultSecurityApplication.java
@@ -315,31 +387,24 @@ tutorial-01-01-DefaultSecurity/
 | `web/dto` | Data transfer objects: the JSON shapes of requests and responses, written as Java records. |
 | `src/main/resources` | `application.properties`: all configuration in one place. |
 | `src/test/java` | Tests that start the full application and send requests through the real security filters. |
-| `docs`, `postman`, `pdf` | Learning material. Not part of the application. |
+| `docs`, `postman`, `docx` | Learning material. Not part of the application. |
 
 > **Notice what is missing**
 >
 > There is no `security` package, no `SecurityConfig` class, no `spring.security.*` property and no database. This is deliberate: everything you see in this tutorial is Spring Boot's default.
 
-## 6. Step-by-Step Implementation
+## 5. Step-by-Step Implementation
 
 We build the project in ten small steps. After each step you can run the application and observe the result. The first two steps produce an *unprotected* application on purpose, so that you can see the difference that step 3 makes.
 
 ### Step 1 · Create the project
 
-**Goal**
+- **Goal:** A runnable, empty Spring Boot 4.2 project with the Maven wrapper.
+- **Why it matters:** Every later step changes this project; it has to start from a state that runs.
+- **Files created:** `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `DefaultSecurityApplication.java`, `application.properties`.
+- **Files changed:** none
 
-A runnable, empty Spring Boot 4.2 project with the Maven wrapper.
-
-**Expected outcome**
-
-`./mvnw spring-boot:run` starts Tomcat on port 8080.
-
-**Files created**
-
-`pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `DefaultSecurityApplication.java`, `application.properties`.
-
-**Code changes**
+#### Code
 
 Generate the project at [start.spring.io](https://start.spring.io) with: Maven, Java 21, Spring Boot 4.2.0, group `com.snncoding.security`, artifact `tutorial-01-01-default-security`, package `com.snncoding.security.defaultsecurity`, dependency *Spring Web*. Then add the springdoc dependency. At this point the `pom.xml` must **not** contain Spring Security yet.
 
@@ -382,30 +447,34 @@ public class DefaultSecurityApplication {
 }
 ```
 
-**Why it is needed**
+#### Explanation
 
 The parent POM manages the versions of every Spring dependency, so we never write a version for a Spring Boot starter. In Spring Boot 4 the web starter is called `spring-boot-starter-webmvc` and each starter has a matching `-test` starter. The Maven wrapper downloads the right Maven version on first use, so learners do not need Maven installed.
 
-**Common mistakes**
+#### Expected result
+
+`./mvnw spring-boot:run` starts Tomcat on port 8080.
+
+#### Verification
+
+```bash
+./mvnw spring-boot:run
+...Tomcat started on port 8080 (http)
+```
+
+#### Common mistakes
 
 - Choosing Java 17 in the generator: Spring Boot 4 still runs on 17, but this series uses Java 21 language features.
 - Adding a `<version>` to Spring Boot starters. It overrides the managed version and can cause incompatible combinations.
 
 ### Step 2 · Write a controller without security
 
-**Goal**
+- **Goal:** Three endpoints that we will later watch Spring Security protect.
+- **Why it matters:** You can only see what security changes if you have seen the application without it.
+- **Files created:** `web/HelloController.java`, `web/dto/GreetingResponse.java`, `web/dto/StatusResponse.java`, `web/dto/EchoRequest.java`.
+- **Files changed:** none
 
-Three endpoints that we will later watch Spring Security protect.
-
-**Expected outcome**
-
-`curl localhost:8080/api/hello` answers `200` without any credentials. The application is completely open.
-
-**Files created**
-
-`web/HelloController.java`, `web/dto/GreetingResponse.java`, `web/dto/StatusResponse.java`, `web/dto/EchoRequest.java`.
-
-**Code changes**
+#### Code
 
 ```java
 @RestController
@@ -433,7 +502,7 @@ public record StatusResponse(String status) { }
 public record EchoRequest(String text) { }
 ```
 
-**Why it is needed**
+#### Explanation
 
 Each endpoint demonstrates one behaviour of the default security: `/api/hello` shows authentication, `/api/public/status` shows that a path name does not make an endpoint public, and `POST /api/echo` shows CSRF protection.
 
@@ -445,25 +514,29 @@ HTTP/1.1 200
 {"message":"Hello, you are authenticated!"}
 ```
 
-**Common mistakes**
+#### Expected result
+
+`curl localhost:8080/api/hello` answers `200` without any credentials. The application is completely open.
+
+#### Verification
+
+```bash
+curl -i http://localhost:8080/api/public/status   # 200 {"status":"UP"}
+curl -i -H "Content-Type: application/json" -d '{"text":"hi"}' http://localhost:8080/api/echo   # 200
+```
+
+#### Common mistakes
 
 - Using `@Controller` instead of `@RestController`: the return value is then treated as a view name, not as JSON.
 
 ### Step 3 · Add spring-boot-starter-security
 
-**Goal**
+- **Goal:** Secure the whole application with one dependency.
+- **Why it matters:** This one dependency is the whole lesson: it locks every endpoint without any code.
+- **Files created:** none
+- **Files changed:** `pom.xml`
 
-Secure the whole application with one dependency.
-
-**Expected outcome**
-
-Every endpoint now requires authentication.
-
-**Files changed**
-
-`pom.xml`
-
-**Code changes**
+#### Code
 
 ```xml
 <dependency>
@@ -472,14 +545,14 @@ Every endpoint now requires authentication.
 </dependency>
 ```
 
-**What the dependency provides**
+#### What the dependency provides
 
 - `spring-security-core`: `Authentication`, `AuthenticationManager`, `UserDetails`, `UserDetailsService`, `PasswordEncoder`, `SecurityContextHolder`.
 - `spring-security-config`: the `HttpSecurity` DSL and `@EnableWebSecurity`.
 - `spring-security-web`: all servlet filters, `FilterChainProxy`, `SecurityFilterChain`, entry points, CSRF and header support.
 - `spring-boot-security`: Spring Boot's security auto-configuration, including `SecurityProperties` (in Boot 4 in the package `org.springframework.boot.security.autoconfigure`).
 
-**Auto-configuration effects**
+#### Auto-configuration effects
 
 | Auto-configuration | Effect |
 | --- | --- |
@@ -497,20 +570,30 @@ http
     .httpBasic(Customizer.withDefaults());
 ```
 
-**Common mistakes**
+#### Expected result
+
+Every endpoint now requires authentication. The call that answered 200 in step 2 answers 401.
+
+#### Verification
+
+```bash
+./mvnw spring-boot:run
+curl -i http://localhost:8080/api/hello   # 401: the same call as in step 2
+```
+
+#### Common mistakes
 
 - Adding the dependency to an existing application and being surprised that every call, including health checks and integration tests, now returns `401`.
 - Adding `spring-security-core` alone: without the starter there is no auto-configuration and nothing is protected.
 
 ### Step 4 · Start the application and read the log
 
-**Goal**
+- **Goal:** Find the generated password.
+- **Why it matters:** Without the password nobody, not even you, can call the API.
+- **Files created:** none
+- **Files changed:** none
 
-Find the generated password.
-
-**Expected outcome**
-
-A log line with a random UUID password.
+#### Code
 
 ```bash
 ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
@@ -526,7 +609,7 @@ INFO ... Global AuthenticationManager configured with UserDetailsService bean
          with name inMemoryUserDetailsManager
 ```
 
-**Why it happens**
+#### Explanation
 
 `SecurityProperties.User` holds the name `user` and a password created with `UUID.randomUUID()`. Because the password was generated (not set by you), `UserDetailsServiceAutoConfiguration` logs it at `WARN` level and stores it as `{noop}<uuid>` in the in-memory user store.
 
@@ -539,16 +622,27 @@ springdoc.api-docs.path=/v3/api-docs
 #logging.level.org.springframework.security=TRACE
 ```
 
-**Common mistakes**
+#### Expected result
+
+A log line with a random UUID password.
+
+#### Verification
+
+Restart the application and compare: the password in the log is different. Search the log for the word `generated`, not at `INFO` level only.
+
+#### Common mistakes
 
 - Reusing yesterday's password: a new one is generated on every start.
 - Searching the log at `INFO` filters: the line is logged at `WARN`.
 
 ### Step 5 · Call the API with and without credentials
 
-**Goal**
+- **Goal:** See authentication succeed and fail.
+- **Why it matters:** This is authentication in its simplest form: the same URL answers 200 or 401 depending on the login.
+- **Files created:** none
+- **Files changed:** none
 
-See authentication succeed and fail.
+#### Code
 
 ```bash
 # 1. No credentials
@@ -570,7 +664,7 @@ curl -i http://localhost:8080/api/public/status
 HTTP/1.1 401
 ```
 
-**Step-by-step explanation**
+#### Explanation
 
 1. `curl -u` sends `Authorization: Basic dXNlcjo4ZTU1...`, the Base64 of `user:password`.
 2. `BasicAuthenticationFilter` decodes it and asks the `AuthenticationManager` to authenticate.
@@ -582,15 +676,28 @@ HTTP/1.1 401
 >
 > Spring Security does not read path names. The default rule is `anyRequest().authenticated()`: every request, whatever its path. Opening specific paths is a decision you make in your own `SecurityFilterChain` (tutorial 01.06).
 
+#### Expected result
+
+200 with the generated password; 401 without a login, with a wrong password, and on the endpoint named "public".
+
+#### Verification
+
+Each of the four commands above is its own verification. Compare the status codes with rows 1 to 5 of the behaviour matrix in Chapter 6.
+
+> **Checkpoint #2**
+>
+> **Question.** A wrong password and a user name that does not exist both get 401 with the same body. Why does the application not say "unknown user"?
+>
+> **Answer.** Because that message would help an attacker: by trying names, they could learn which user names exist and then concentrate on guessing their passwords. Spring Security hides the difference on purpose. 01.03 shows where this happens inside the login logic.
+
 ### Step 6 · Open the API in a browser
 
-**Goal**
+- **Goal:** See the generated login page.
+- **Why it matters:** Browsers cannot send a password with `-u`; they need a page to type it into.
+- **Files created:** none
+- **Files changed:** none
 
-See the generated login page.
-
-**Expected outcome**
-
-Opening `http://localhost:8080/api/hello` in a browser redirects to `/login`. After signing in you are sent back to `/api/hello`.
+#### Code
 
 ```bash
 curl -i -H "Accept: text/html" http://localhost:8080/api/hello
@@ -600,7 +707,7 @@ Location: http://localhost:8080/login
 
 > *Screenshot placeholder: the generated "Please sign in" page at /login*
 
-**Step-by-step explanation**
+#### Explanation
 
 1. The browser sends `Accept: text/html`.
 2. `ExceptionTranslationFilter` stores the original request in the session (`HttpSessionRequestCache`) and calls the entry point.
@@ -609,11 +716,22 @@ Location: http://localhost:8080/login
 5. The form posts to `/login`; `UsernamePasswordAuthenticationFilter` authenticates, saves the result in the HTTP session and redirects back to the saved request.
 6. `GET /logout` shows a generated confirmation page (`DefaultLogoutPageGeneratingFilter`); `POST /logout` logs out (`LogoutFilter`).
 
+#### Expected result
+
+Opening `http://localhost:8080/api/hello` in a browser redirects to `/login`. After signing in you are sent back to `/api/hello`.
+
+#### Verification
+
+Open `http://localhost:8080/api/hello` in a private browser window. You land on `/login`; after signing in you see the greeting JSON. Then open `/logout` and confirm.
+
 ### Step 7 · Send a POST request
 
-**Goal**
+- **Goal:** Meet CSRF protection.
+- **Why it matters:** State-changing requests need a second protection besides the login: the CSRF token.
+- **Files created:** none
+- **Files changed:** none
 
-Meet CSRF protection.
+#### Code
 
 ```bash
 curl -i -u user:<password> -H "Content-Type: application/json" \
@@ -621,7 +739,7 @@ curl -i -u user:<password> -H "Content-Type: application/json" \
 HTTP/1.1 401
 ```
 
-**Why it happens**
+#### Explanation
 
 `CsrfFilter` runs *before* `BasicAuthenticationFilter`. It sees a state-changing request without a CSRF token and calls the `AccessDeniedHandler`, which sends `403 Forbidden`. The credentials are never checked.
 
@@ -639,17 +757,34 @@ sequenceDiagram
     E-->>C: 401 (anonymous request to a protected path)
 ```
 
-*Figure 6.1 - Why a CSRF rejection reaches the client as 401.*
+*Figure 5.1 - Why a CSRF rejection reaches the client as 401.*
 
-**Common mistakes**
+#### Expected result
+
+The `POST` is rejected even with the correct password: 401 on a real server.
+
+#### Verification
+
+Send the same request with `-X GET` to `/api/hello`: 200. Only the unsafe method is refused. The test `postWithoutCsrfTokenIsRejectedWith403EvenWithValidCredentials` shows the original 403.
+
+#### Common mistakes
 
 - Calling `csrf().disable()` just to make a POST work. For browser applications that use cookies this removes a real protection. Learn when it is safe first (03.10, module 15).
 
+> **Checkpoint #3**
+>
+> **Question.** The CSRF filter rejected the `POST` with 403. Why does curl show 401?
+>
+> **Answer.** The 403 is an error, so Tomcat forwards the request to `/error`. That forward passes through the security filters again, `/error` is protected like every other URL, and the forwarded request carries no authentication because the Basic header was never processed. So the client sees the answer for an anonymous call: 401. A MockMvc test does no error forward and shows the 403.
+
 ### Step 8 · Inspect the security headers
 
-**Goal**
+- **Goal:** Recognise the default response headers.
+- **Why it matters:** Some attacks are stopped by the browser, but only if the server sends the right headers.
+- **Files created:** none
+- **Files changed:** none
 
-Recognise the default response headers.
+#### Code
 
 ```bash
 curl -I -u user:<password> http://localhost:8080/api/hello
@@ -671,15 +806,22 @@ X-Frame-Options: DENY
 
 All of them are written by `HeaderWriterFilter`, one of the first filters in the chain.
 
+#### Expected result
+
+Every response carries `X-Content-Type-Options`, `X-Frame-Options` and cache-control headers.
+
+#### Verification
+
+Run the command against `/login` and against a 401 answer: the headers are there too. They are written for every response, successful or not.
+
 ### Step 9 · Document the API with Swagger
 
-**Goal**
+- **Goal:** Make Swagger UI able to call the protected API.
+- **Why it matters:** Swagger UI is the easiest way to try a protected API without typing curl commands.
+- **Files created:** `config/OpenApiConfig.java`; Swagger annotations on `HelloController`.
+- **Files changed:** none
 
-Make Swagger UI able to call the protected API.
-
-**Files created**
-
-`config/OpenApiConfig.java`; Swagger annotations on `HelloController`.
+#### Code
 
 ```java
 @Configuration
@@ -693,7 +835,7 @@ public class OpenApiConfig {
 }
 ```
 
-**Why it is needed**
+#### Explanation
 
 Swagger UI does not know that the API uses HTTP Basic. `@SecurityScheme` declares the scheme, and the global `@SecurityRequirement` tells Swagger UI to send it with every request. This adds the **Authorize** button.
 
@@ -701,15 +843,22 @@ Swagger UI does not know that the API uses HTTP Basic. `@SecurityScheme` declare
 >
 > These annotations describe security to Swagger. They do not secure, open or change anything in Spring Security.
 
+#### Expected result
+
+Swagger UI shows an **Authorize** button and can call the protected endpoints.
+
+#### Verification
+
+Open `http://localhost:8080/swagger-ui.html`, sign in, click **Authorize**, enter `user` and the generated password, and execute `GET /api/hello`: 200. Chapter 10 has the details.
+
 ### Step 10 · Prove everything with tests
 
-**Goal**
+- **Goal:** Turn every observation of this chapter into an automated test.
+- **Why it matters:** A behaviour that is not tested can silently change with the next upgrade.
+- **Files created:** `DefaultSecurityApplicationTests.java`, `web/HelloControllerSecurityTests.java`.
+- **Files changed:** none
 
-Turn every observation of this chapter into an automated test.
-
-**Files created**
-
-`DefaultSecurityApplicationTests.java`, `web/HelloControllerSecurityTests.java`.
+#### Code
 
 ```bash
 ./mvnw test
@@ -720,29 +869,225 @@ Tests run: 10, Failures: 0 -- in HelloControllerSecurityTests
 
 Chapter 13 explains each test. The tests deliberately build the `Authorization` header by hand instead of using the helpers from `spring-security-test`, so that you see exactly what travels over the wire. Those helpers are introduced in tutorial 01.14.
 
-## 7. Source Code Deep Dive
+#### Expected result
+
+All tests pass.
+
+#### Verification
+
+The Maven output above is the verification: 14 tests, no failures. Every row of the behaviour matrix (Chapter 6) has a test; Chapter 13 shows which.
+
+## 6. Verify the Behaviour
+
+01.01 is an *authentication* topic. The matrix therefore has one row per kind of caller (anonymous, valid credentials, wrong password, unknown user, browser) plus the two protections that come with the defaults: CSRF and headers. Run every request yourself; each row is also an automated test (Chapter 13).
+
+### Behaviour matrix
+
+| # | Scenario | Request | Expected | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Anonymous API client | `GET /api/hello` | 401 | `WWW-Authenticate: Basic realm="Realm"` |
+| 2 | Default user, generated password | `-u user:<password>` `/api/hello` | 200 | `Hello, you are authenticated!` |
+| 3 | Wrong password | `-u user:wrong` `/api/hello` | 401 | Same answer as row 1 |
+| 4 | Unknown user | `-u admin:admin` `/api/hello` | 401 | Same answer as row 3: no hint that `admin` does not exist |
+| 5 | Anonymous, path named "public" | `GET /api/public/status` | 401 | Path names do not open anything |
+| 6 | Anonymous browser | `-H "Accept: text/html"` `/api/hello` | 302 | `Location: /login` |
+| 7 | Anybody, login page | `GET /login` | 200 | Generated page "Please sign in" with a hidden `_csrf` field |
+| 8 | Default user, POST without CSRF token | `-u user:<password>` `POST /api/echo` | 401 (403 in MockMvc) | The controller is never reached |
+| 9 | Default user, any response | `curl -I -u user:<password>` `/api/hello` | 200 | `nosniff`, `DENY`, `no-store` |
+| 10 | API documentation | `GET /v3/api-docs` without / with login | 401 / 200 | Swagger is protected like everything else |
+
+### Why did this happen?
+
+#### Rows 1, 3 and 4: no correct login, no access
+
+The default rule says every request must come from an authenticated caller. Without a login header the caller is anonymous and is refused. With a wrong password, or a user name that does not exist, the login fails. In all three cases the API client is told how to log in: the `WWW-Authenticate` header names the Basic scheme. Rows 3 and 4 look identical on purpose, so that nobody can test which user names exist.
+
+#### Row 2: the only way in
+
+Exactly one user exists, created by Spring Boot with the generated password. The login succeeds, the request reaches the controller, and the controller's answer is returned unchanged.
+
+#### Row 5: names are not rules
+
+The default rule is "every request". It does not read the path. An endpoint becomes open only when you write a rule for it (01.02).
+
+#### Rows 6 and 7: a browser gets a login page
+
+Two login mechanisms are switched on: HTTP Basic for programs and form login for browsers. A request that asks for HTML is sent to `/login`, a page that the login filters themselves generate. That page must of course be reachable without a login.
+
+#### Row 8: the second protection
+
+The CSRF protection checks every `POST`, `PUT`, `PATCH` and `DELETE` for a secret token *before* the login is even looked at. curl sends no token, so the request is refused. On a real server the refusal travels through `/error` and arrives as 401 (step 7).
+
+#### Row 9: headers for free
+
+One of the first filters writes the security headers on every response, before anything else can go wrong.
+
+#### Row 10: no exceptions
+
+Swagger UI and the OpenAPI document are URLs like any other, so they need a login too.
+
+Chapter 9 shows which filter produced each of these answers.
+
+### Request flow
+
+```mermaid
+flowchart TB
+    R["Incoming request"] --> CSRF{"POST/PUT/PATCH/DELETE<br/>without CSRF token?"}
+    CSRF -- yes --> D403["403 from CsrfFilter<br/>(client sees 401 after /error forward)"]
+    CSRF -- no --> BASIC{"Authorization: Basic<br/>header present?"}
+    BASIC -- "yes, valid" --> OK["Authenticated"]
+    BASIC -- "yes, invalid" --> D401["401"]
+    BASIC -- no --> ANON["Anonymous user"]
+    ANON --> EP{"Accepts text/html?"}
+    EP -- yes --> LOGIN["302 redirect to /login"]
+    EP -- no --> B401["401 + WWW-Authenticate: Basic"]
+    OK --> CTRL["HelloController"] --> R200["200 JSON"]
+```
+
+*Figure 6.1 - Request flow. The same URL produces four different outcomes.*
+
+Every row of the matrix ends in one of the boxes at the bottom of the diagram. Rows 1, 3, 4 and 5 end in the 401 boxes, row 6 in the redirect, row 8 in the CSRF box, and row 2 in the controller.
+
+> **Checkpoint #4**
+>
+> **Question.** You add `spring.security.user.password=secret` to `application.properties` and restart. Which rows of the matrix change?
+>
+> **Answer.** None of the status codes change. Row 2 now works with `user:secret` instead of a generated password, and the startup log no longer prints a password, because Spring Boot only logs passwords that it generated itself. The rules, the login page, CSRF and the headers stay exactly the same.
+
+## Part 3 · Understand
+
+You have seen the behaviour. Now name the concepts, read the code as architecture, and look inside Spring Security.
+
+## 7. Core Concepts
+
+You have seen every behaviour of this tutorial from the outside. Now each one gets its name. Every concept below points back to something you observed in Chapters 3 to 6.
+
+**Met here, taught later:** authentication versus authorization (01.02), users defined in code (01.03), password encoders (01.04), HTTP Basic in depth (01.05), your own `SecurityFilterChain` (01.06), the `SecurityContext` (01.09), entry points (01.12), CSRF (02.12, module 15), headers (module 23).
+
+#### Secure by default and auto-configuration
+
+- **You see:** Every endpoint locked after adding one dependency (step 3).
+- **Spring stores:** Beans created by auto-configuration classes: a `SecurityFilterChain`, an `InMemoryUserDetailsManager`, a `DelegatingFilterProxy` registration.
+- **Why it matters:** You never opt in to security; you opt out of specific defaults by declaring your own beans. Each auto-configuration *backs off* when it finds your bean.
+- **Mistakes:** Adding `spring-security-core` alone: without the starter there is no auto-configuration and nothing is protected.
+
+#### Authentication
+
+- **You see:** The `-u user:password` part of every curl call; 200 when it is right (row 2), 401 when it is wrong (rows 3, 4).
+- **Spring stores:** An `Authentication` object: the principal (who), the credentials (the proof, erased after the login) and the authorities.
+- **Why it matters:** Nothing else can be decided before the caller's identity is known.
+- **Mistakes:** Believing that a successful login means the caller may do anything. The default rule happens to say so; 01.02 changes it.
+
+#### The default user
+
+- **You see:** `Using generated security password: ...` in the log (step 4).
+- **Spring stores:** One `UserDetails` named `user` with the password `{noop}<uuid>` and no authorities, in an `InMemoryUserDetailsManager`.
+- **Why it matters:** Gives you a working login without any code, so you can see security before you configure it.
+- **Mistakes:** Hard-coding the generated password in scripts or tests: it changes on every restart.
+
+#### Password storage format
+
+- **You see:** Nothing in the response; the prefix `{noop}` in the stored password (test `defaultUserIsStoredInTheUserDetailsService`).
+- **Spring stores:** `{id}encodedPassword`. The id names the algorithm; `noop` means plain text.
+- **Why it matters:** The prefix lets one application hold passwords in different formats and migrate them (01.04).
+- **Mistakes:** Copying `{noop}` for real users: one leak exposes every password.
+
+#### The anonymous caller
+
+- **You see:** A request without a login is refused with 401, not with a crash (row 1).
+- **Spring stores:** An `AnonymousAuthenticationToken` when no login was sent, so there is always *somebody* to make a decision about.
+- **Why it matters:** Code and rules never need to handle `null`. 01.02 shows the anonymous user in a response.
+- **Mistakes:** Assuming "no login" means "no authentication object".
+
+#### HTTP Basic
+
+- **You see:** `curl -u`, the `Authorization: Basic ...` header, and `WWW-Authenticate: Basic` on a 401 (rows 1 to 4).
+- **Spring stores:** Nothing between requests: the password is sent and checked with every single request.
+- **Why it matters:** The simplest scheme for programs and scripts (RFC 7617).
+- **Mistakes:** Thinking Base64 is encryption. Anybody who sees the header can decode the password, so Basic needs HTTPS.
+
+#### Form login and the generated pages
+
+- **You see:** The redirect to `/login` and the "Please sign in" page (rows 6, 7).
+- **Spring stores:** After a successful form login, the `Authentication` in the HTTP session; the browser keeps a `JSESSIONID` cookie.
+- **Why it matters:** Browsers need a page to type a password into. Spring Security generates one until you write your own (module 02).
+- **Mistakes:** Looking for an HTML file in the project: the page is produced by a filter.
+
+#### Authentication entry point
+
+- **You see:** 401 for curl, 302 to `/login` for a browser, for the same URL (rows 1 and 6).
+- **Spring stores:** Nothing. It is a strategy that *starts* a login when an anonymous caller is refused; one per login mechanism, chosen per request.
+- **Why it matters:** The right way to ask for a login depends on the client.
+- **Mistakes:** Expecting a browser to receive a 401, or an API client to follow a redirect to an HTML page.
+
+#### CSRF protection
+
+- **You see:** A `POST` with the correct password refused (row 8).
+- **Spring stores:** A secret token per session; every unsafe method must send it back.
+- **Why it matters:** Without it, a malicious page could make a logged-in browser send requests the user never intended. The browser adds the session cookie automatically, so the server cannot tell the difference.
+- **Mistakes:** Disabling CSRF just to make a `POST` work in curl.
+
+#### Security headers
+
+- **You see:** `X-Content-Type-Options`, `X-Frame-Options`, `Cache-Control` on every response (row 9).
+- **Spring stores:** Nothing; the headers are written per response.
+- **Why it matters:** They make the browser block content sniffing, clickjacking and caching of personal data.
+- **Mistakes:** Removing them because "an API does not need headers". Browsers still call APIs.
+
+#### The security filter chain
+
+- **You see:** Every decision above happened before the controller was reached.
+- **Spring stores:** An ordered list of 16 filters, each with one job, held by the `FilterChainProxy` bean.
+- **Why it matters:** The order is part of the security: CSRF is checked before the login, headers are written first, the access decision comes last.
+- **Mistakes:** Trying to secure a controller from the inside. By the time it runs, the decision has been made.
+
+> **Checkpoint #5**
+>
+> **Question.** Row 1 shows that an anonymous call to `/api/hello` is refused. Which concept turns the refusal into a 401 for curl and into a redirect for a browser?
+>
+> **Answer.** The authentication entry point. The refusal itself is the same for both clients; the entry point decides *how to ask for a login*: with `WWW-Authenticate: Basic` for programs, with a redirect to the login page for browsers.
+
+## 8. Source Code Deep Dive
+
+### Component diagram
+
+```mermaid
+flowchart TB
+    SP["SecurityProperties"]:::boot --> UDSAC["UserDetailsService-<br/>AutoConfiguration"]:::boot
+    UDSAC --> IMUDM["InMemoryUserDetailsManager"]:::sec
+    AM["AuthenticationManager"]:::sec --> IMUDM
+    SFAC["SecurityFilter-<br/>AutoConfiguration"]:::boot --> DFP["DelegatingFilterProxy"]:::sec
+    DFP --> FCP["FilterChainProxy"]:::sec
+    SAC["Security-<br/>AutoConfiguration"]:::boot --> FCP
+    SWSC["SpringBootWeb-<br/>SecurityConfiguration"]:::boot --> CHAIN["SecurityFilterChain"]:::sec
+    FCP --> CHAIN
+    CHAIN -. "uses" .-> AM
+    CHAIN -->|"allowed requests"| HC["HelloController"]:::ours
+    HC --> DTO["DTO records"]:::ours
+    OAC["OpenApiConfig"]:::ours
+    classDef boot fill:#e3edf2,stroke:#2e6e8e
+    classDef sec fill:#eef3ef,stroke:#5fa035
+    classDef ours fill:#fbeee3,stroke:#d9822b
+```
+
+*Figure 8.1 - Components. Blue: Spring Boot auto-configuration. Green: Spring Security beans it creates. Orange: the only code we wrote.*
+
+The diagram makes the point of this tutorial visible: almost every box is blue or green. Our code is the controller, its records and the Swagger description. None of it is security code.
 
 ### DefaultSecurityApplication.java
 
-**Purpose.** Entry point of the application.
-
-**Responsibilities.** Starts Spring Boot, which scans the package `com.snncoding.security.defaultsecurity` and runs all auto-configurations.
-
-**Lifecycle.** `main` runs once. `SpringApplication.run` creates the application context, starts Tomcat and returns when the application is ready.
-
-**Relationships.** Indirectly causes the creation of every security bean through `@SpringBootApplication` → `@EnableAutoConfiguration`.
-
-**Methods.** `main(String[] args)`: delegates to `SpringApplication.run`.
+- **Purpose:** Entry point of the application.
+- **Responsibilities:** Starts Spring Boot, which scans the package `com.snncoding.security.defaultsecurity` and runs all auto-configurations.
+- **Lifecycle:** `main` runs once. `SpringApplication.run` creates the application context, starts Tomcat and returns when the application is ready.
+- **Relationships:** Indirectly causes the creation of every security bean through `@SpringBootApplication` → `@EnableAutoConfiguration`.
+- **Methods:** `main(String[] args)`: delegates to `SpringApplication.run`.
 
 ### HelloController.java
 
-**Purpose.** The REST API used to observe the default security.
-
-**Responsibilities.** Maps three HTTP endpoints to methods and returns JSON records. Contains no security code.
-
-**Lifecycle.** Singleton bean created at startup, shared by all requests. It is stateless, so concurrent requests are safe.
-
-**Relationships.** Called by `DispatcherServlet`, *after* the security filters have allowed the request. Uses the three DTO records.
+- **Purpose:** The REST API used to observe the default security.
+- **Responsibilities:** Maps three HTTP endpoints to methods and returns JSON records. Contains no security code.
+- **Lifecycle:** Singleton bean created at startup, shared by all requests. It is stateless, so concurrent requests are safe.
+- **Relationships:** Called by `DispatcherServlet`, *after* the security filters have allowed the request. Uses the three DTO records.
 
 | Method | Mapping | Explanation |
 | --- | --- | --- |
@@ -752,19 +1097,15 @@ Chapter 13 explains each test. The tests deliberately build the `Authorization` 
 
 ### OpenApiConfig.java
 
-**Purpose.** Describes the API and its HTTP Basic scheme for springdoc.
-
-**Responsibilities.** Provides title, version and description; declares the `basicAuth` scheme; makes it a global requirement.
-
-**Lifecycle.** Read once by springdoc when the OpenAPI document is first built.
-
-**Relationships.** Used only by springdoc. No relationship with Spring Security.
-
-**Members.** `BASIC_AUTH`: the scheme name, shared by `@SecurityScheme` and `@SecurityRequirement` so the two cannot drift apart.
+- **Purpose:** Describes the API and its HTTP Basic scheme for springdoc.
+- **Responsibilities:** Provides title, version and description; declares the `basicAuth` scheme; makes it a global requirement.
+- **Lifecycle:** Read once by springdoc when the OpenAPI document is first built.
+- **Relationships:** Used only by springdoc. No relationship with Spring Security.
+- **Members:** `BASIC_AUTH`: the scheme name, shared by `@SecurityScheme` and `@SecurityRequirement` so the two cannot drift apart.
 
 ### GreetingResponse, StatusResponse, EchoRequest
 
-**Purpose.** Immutable JSON shapes. Java records generate the constructor, accessors, `equals`, `hashCode` and `toString`; Jackson 3 (used by Spring Boot 4) maps them to and from JSON without annotations.
+- **Purpose:** Immutable JSON shapes. Java records generate the constructor, accessors, `equals`, `hashCode` and `toString`; Jackson 3 (used by Spring Boot 4) maps them to and from JSON without annotations.
 
 ### application.properties
 
@@ -784,7 +1125,15 @@ The most interesting code of this tutorial is the code we did *not* write. Open 
 - `SecurityProperties`: the `spring.security.user.*` properties and the UUID generation.
 - `FilterChainProxy`: the bean that actually runs the filters.
 
-## 8. Spring Internals
+### Important design decisions
+
+- **No security code at all.** Every behaviour in this tutorial must come from Spring Boot, so the project contains no `SecurityConfig`, no user and no `spring.security.*` property.
+- **Three endpoints, three lessons.** One for authentication, one for the meaning of path names, one for CSRF.
+- **Records for JSON.** Immutable, no boilerplate, no annotations needed with Jackson 3.
+
+## 9. Spring Security Internals
+
+This chapter follows a request from Tomcat to the controller and names the component behind every row of the behaviour matrix. It covers only what 01.01 touches; the internals of your own chain come in 01.06 and module 20.
 
 ### From Tomcat to the controller
 
@@ -837,7 +1186,7 @@ DispatcherServlet → HelloController
 
 *Read left to right, top to bottom: every request passes filter 1 first and filter 16 last, then reaches the DispatcherServlet. Green: the filters used in this tutorial. Bold: the filters used in this tutorial.*
 
-*Figure 8.1 - The 16 filters of the default chain, in execution order. Highlighted: the filters this tutorial uses.*
+*Figure 9.1 - The 16 filters of the default chain, in execution order. Highlighted: the filters this tutorial uses.*
 
 You can print this list at startup with `logging.level.org.springframework.security.web.DefaultSecurityFilterChain=DEBUG`:
 
@@ -849,6 +1198,44 @@ DefaultResourcesFilter, DefaultLoginPageGeneratingFilter, DefaultLogoutPageGener
 BasicAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter,
 AnonymousAuthenticationFilter, ExceptionTranslationFilter, AuthorizationFilter
 ```
+
+### Security flow
+
+```mermaid
+flowchart TB
+    A["HeaderWriterFilter<br/>adds headers"] --> B["CsrfFilter<br/>checks token"]
+    B --> C["UsernamePasswordAuthenticationFilter<br/>POST /login"]
+    C --> D["BasicAuthenticationFilter<br/>Authorization header"]
+    D --> E["AnonymousAuthenticationFilter<br/>fallback identity"]
+    E --> F["ExceptionTranslationFilter<br/>401 / 302 / 403"]
+    F --> G["AuthorizationFilter<br/>authenticated?"]
+    G --> H["Controller"]
+```
+
+*Figure 9.2 - Security flow through the filters that matter in this tutorial.*
+
+### Sequence of a successful request
+
+```mermaid
+sequenceDiagram
+    participant C as curl
+    participant B as BasicAuthenticationFilter
+    participant M as AuthenticationManager
+    participant U as InMemoryUserDetailsManager
+    participant A as AuthorizationFilter
+    participant H as HelloController
+    C->>B: GET /api/hello + Basic header
+    B->>M: authenticate(user, password)
+    M->>U: loadUserByUsername("user")
+    U-->>M: UserDetails(user, {noop}uuid)
+    M-->>B: authenticated token
+    B->>B: SecurityContextHolder.setContext(...)
+    B->>A: next filter
+    A->>H: access granted
+    H-->>C: 200 + greeting JSON
+```
+
+*Figure 9.3 - Successful HTTP Basic request.*
 
 ### Internal classes, in execution order
 
@@ -884,7 +1271,7 @@ flowchart TB
     BAF --> SCH["SecurityContextHolder"]
 ```
 
-*Figure 8.2 - The authentication delegation used by both HTTP Basic and form login.*
+*Figure 9.4 - The authentication delegation used by both HTTP Basic and form login.*
 
 The `ProviderManager` holds a list of `AuthenticationProvider`s and asks each one in turn. Here there is one: `DaoAuthenticationProvider`, which loads the user, checks the account flags, and compares the password through a `DelegatingPasswordEncoder`. The encoder reads the `{noop}` prefix and selects the plain-text comparison. Tutorials 01.07 and 01.08 take this delegation apart.
 
@@ -904,17 +1291,27 @@ Spring Security 6 changed the default so that every dispatcher type, including `
 | a `UserDetailsService`, `AuthenticationManager` or `AuthenticationProvider` bean | the in-memory user and the generated password |
 | `spring.security.user.name/password/roles` | nothing; the default user just gets your values (01.03) |
 
-## 9. Database Design
+### Which component decided each row
 
-This tutorial has **no database**. The single user lives in memory, inside `InMemoryUserDetailsManager`, and disappears together with its password when the application stops. Therefore there is no ER diagram, no tables, no relationships and no indexes in this step.
+| Rows | Decided by | Response written by |
+| --- | --- | --- |
+| 1, 5, 10 | `AuthorizationFilter` (anonymous caller, rule `authenticated()`) | `ExceptionTranslationFilter` → Basic entry point |
+| 3, 4 | `BasicAuthenticationFilter` → `ProviderManager` | Basic entry point, directly from the filter |
+| 2 | `AuthorizationFilter` grants | the controller |
+| 6 | `AuthorizationFilter` | `ExceptionTranslationFilter` → form login entry point (redirect) |
+| 7 | `DefaultLoginPageGeneratingFilter` | the same filter |
+| 8 | `CsrfFilter` | `AccessDeniedHandler` (403), then `/error` → 401 |
+| 9 | `HeaderWriterFilter` | every response |
 
-That is not an omission; it is one of the reasons the default setup is unsuitable for production. Real applications store users permanently. In this series users move to a database in tutorial 02.07 (JPA Users), where this chapter contains the full ER diagram of `users` and `authorities`.
-
-> **Security considerations for the future user table**
+> **Checkpoint #6**
 >
-> - Store only password *hashes* (BCrypt, Argon2), never plain text. See 01.04.
-> - Put a unique index on the user name; user names are looked up on every login.
-> - Keep account flags (enabled, locked, expired) next to the user. Module 12 uses them for lockout.
+> **Question.** `ExceptionTranslationFilter` is number 15 and `AuthorizationFilter` number 16. What would break if their order were reversed?
+>
+> **Answer.** `ExceptionTranslationFilter` works by catching exceptions thrown *further down* the chain. If it ran after `AuthorizationFilter`, the access-denied exception would not pass through it, nobody would turn it into a 401 or a redirect, and the client would see a 500 error instead.
+
+## Part 4 · Run and Test
+
+Run the application through Swagger UI and Docker, and prove its behaviour with tests.
 
 ## 10. Swagger/OpenAPI Guide
 
@@ -951,7 +1348,21 @@ Expand an endpoint, click **Try it out**, then **Execute**. The response code an
 
 The OpenAPI document is available at [/v3/api-docs](http://localhost:8080/v3/api-docs) (also protected).
 
-## 11. H2 Database Guide
+## 11. Database and H2 Guide
+
+### Database design
+
+This tutorial has **no database**. The single user lives in memory, inside `InMemoryUserDetailsManager`, and disappears together with its password when the application stops. Therefore there is no ER diagram, no tables, no relationships and no indexes in this step.
+
+That is not an omission; it is one of the reasons the default setup is unsuitable for production. Real applications store users permanently. In this series users move to a database in tutorial 02.07 (JPA Users), where this chapter contains the full ER diagram of `users` and `authorities`.
+
+> **Security considerations for the future user table**
+>
+> - Store only password *hashes* (BCrypt, Argon2), never plain text. See 01.04.
+> - Put a unique index on the user name; user names are looked up on every login.
+> - Keep account flags (enabled, locked, expired) next to the user. Module 12 uses them for lockout.
+
+### H2 file database
 
 The series uses an H2 *file* database by default, configured with the URL `jdbc:h2:file:./database/securitydb`. Tutorial 01.01 does **not** use it yet, because there is nothing to store: the only user is held in memory by Spring Boot. This chapter shows how the database will be set up from the first tutorial that persists data, so you recognise it when it appears.
 
@@ -1007,9 +1418,18 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 ```
 
 - **Build first, then the image.** `./mvnw package` compiles, runs the tests and writes the jar to `target/`. The Dockerfile only copies that jar. No Maven wrapper, `pom.xml` or source code goes into the image, and Docker never downloads dependencies.
-- **Only the jar in the build context.** `.dockerignore` excludes everything (`*`) and lets one pattern back in (`!target/*.jar`), so sources, docs and the PDF never reach Docker.
+- **Only the jar in the build context.** `.dockerignore` excludes everything (`*`) and lets one pattern back in (`!target/*.jar`), so sources, docs and the guide never reach Docker.
 - **Small runtime image.** The image holds only the JRE and the jar, no JDK or build tools. It is smaller and gives attackers fewer tools.
 - **Non-root user.** If the application is ever compromised, the attacker does not get root inside the container.
+
+### .dockerignore
+
+```text
+*
+!target/*.jar
+```
+
+Everything is excluded, then the jar is allowed back in. The build context that Docker receives is a single file.
 
 ### docker-compose.yml
 
@@ -1041,9 +1461,15 @@ docker compose down
 >
 > The generated password ends up in container logs, which are often shipped to central logging systems and readable by many people. Another reason to replace the default user.
 
+### Verify the container
+
+```bash
+curl -i http://localhost:8080/api/hello   # 401: the same answer as row 1 of the matrix
+```
+
 ## 13. Testing Guide
 
-The project has 14 tests in two classes. Run them with `./mvnw test`.
+The project has 14 tests in two classes. Run them with `./mvnw test` (Windows: `mvnw.cmd test`). Each test answers two questions: what are we verifying, and why does it matter.
 
 ### Unit tests
 
@@ -1118,6 +1544,27 @@ class HelloControllerSecurityTests {
 | `securityHeadersAreAddedToEveryResponse` | `nosniff`, `DENY` and `no-store` headers. |
 | `swaggerUiAndApiDocsAreProtectedToo` | `/v3/api-docs` → 401 without, 200 with credentials. |
 
+### Behaviour matrix coverage
+
+| Row | Test |
+| --- | --- |
+| 1 | `requestWithoutCredentialsIsRejectedWith401` |
+| 2 | `requestWithGeneratedPasswordSucceeds` |
+| 3 | `requestWithWrongPasswordIsRejectedWith401` |
+| 4 | `requestWithUnknownUserIsRejectedWith401` |
+| 5 | `endpointNamedPublicIsStillProtected` |
+| 6 | `browserRequestIsRedirectedToTheDefaultLoginPage` |
+| 7 | `defaultLoginPageIsGenerated` |
+| 8 | `postWithoutCsrfTokenIsRejectedWith403EvenWithValidCredentials` |
+| 9 | `securityHeadersAreAddedToEveryResponse` |
+| 10 | `swaggerUiAndApiDocsAreProtectedToo` |
+
+Every row of the matrix has exactly one test. The four tests in `DefaultSecurityApplicationTests` check the beans behind the rows: the user, its password and the chain.
+
+### Manual tests with curl and Swagger
+
+The curl commands of Chapter 3 cover every row. Chapter 10 shows the same checks in Swagger UI.
+
 ### Manual tests with Postman
 
 Import `postman/collection.json` and `postman/environment.json`, select the environment *Tutorial 01.01 - Local* and paste the generated password into the `password` variable. Every request has test scripts, so the Collection Runner checks all of them in one go.
@@ -1136,63 +1583,127 @@ Import `postman/collection.json` and `postman/environment.json`, select the envi
 >
 > `SecurityProperties` is in `org.springframework.boot.security.autoconfigure` and `AutoConfigureMockMvc` in `org.springframework.boot.webmvc.test.autoconfigure`. Examples written for Spring Boot 3 use older packages and do not compile.
 
+## Part 5 · Produce
+
+What goes wrong in real projects, what changes in production, and how to talk about it in an interview.
+
 ## 14. Common Mistakes
 
-> **❌ Running the default configuration in production**
+### 1 · Running the default configuration in production
+
+> **❌ Wrong approach**
 >
-> One shared user, a log-printed plain-text password and no roles.
+> ```bash
+# application.properties in production: no security settings at all
+```
+
+**Why it happens.** The application "works": everything asks for a login, so it feels secure. **Risk.** One shared user, a plain-text password printed into the log, no roles. Anybody with log access can log in, and nobody can tell who did what.
 
 > **✅ Correct approach**
 >
-> Define your own users (01.03), hash passwords (01.04) and your own `SecurityFilterChain` (01.06) before the first deployment.
+> Define your own users (01.03), hash passwords (01.04) and write your own `SecurityFilterChain` (01.06) before the first deployment.
 
-> **❌ Storing plain text passwords / using NoOpPasswordEncoder**
+**Verification.** The startup log contains no `generated security password` line, and a test such as `SpringBootBacksOffTests` (01.03) proves the default user is gone.
+
+### 2 · Storing plain-text passwords
+
+> **❌ Wrong approach**
 >
-> The generated user is stored as `{noop}...`. Copying that style for real users means a single database leak exposes every password.
+> ```text
+User.withUsername("alice").password("{noop}secret")   // copied from the default user
+```
+
+**Why it happens.** The default user is stored with `{noop}`, and it is tempting to copy that style. **Risk.** A single leak of the user store, a backup or a memory dump exposes every password, and users reuse passwords elsewhere.
 
 > **✅ Correct approach**
 >
-> Use `PasswordEncoderFactories.createDelegatingPasswordEncoder()` (BCrypt by default).
+> ```text
+PasswordEncoderFactories.createDelegatingPasswordEncoder()   // BCrypt by default (01.04)
+```
 
-> **❌ Disabling CSRF to make a POST work**
+**Verification.** Stored passwords start with `{bcrypt}`; a test asserts that the stored value differs from the raw password.
+
+### 3 · Disabling CSRF to make a POST work
+
+> **❌ Wrong approach**
 >
-> `http.csrf(csrf -> csrf.disable())` removes protection from every browser form.
+> ```java
+http.csrf(csrf -> csrf.disable());
+```
+
+**Why it happens.** Row 8 of the matrix is confusing, and disabling CSRF makes the `POST` work at once. **Risk.** Every browser form that uses the session cookie becomes open to cross-site request forgery.
 
 > **✅ Correct approach**
 >
 > Send the token from browser clients; disable CSRF only for truly stateless APIs that do not use cookies (03.10, module 15).
 
-> **❌ Trusting path names**
+**Verification.** Row 8 still fails without a token, and succeeds when the token from the login form is sent (Exercise 4).
+
+### 4 · Trusting path names
+
+> **❌ Wrong approach**
 >
-> Assuming `/api/public/**` is open because of its name.
+> ```java
+@GetMapping("/public/status")   // "public", so it must be open
+```
+
+**Why it happens.** The name says what the team intends, and it is easy to believe the framework reads it. **Risk.** Endpoints meant to be open are closed (health checks fail), or, worse, a rule is later written from the name and opens more than intended.
 
 > **✅ Correct approach**
 >
-> Open paths explicitly with `requestMatchers("/api/public/**").permitAll()` and test that they are open.
+> ```java
+.requestMatchers("/api/public/**").permitAll()   // explicit rule, 01.02 and 01.06
+```
 
-> **❌ HTTP Basic over plain HTTP**
->
-> Base64 is reversible; the password travels with every request.
+**Verification.** A test calls the endpoint without a login and expects 200; row 5 of this tutorial's matrix expects 401.
 
-> **✅ Correct approach**
->
-> Terminate TLS in front of the application and enable HSTS.
+### 5 · HTTP Basic over plain HTTP
 
-> **❌ Hard-coding the generated password in tests or scripts**
+> **❌ Wrong approach**
 >
-> It changes on every start, so the tests fail randomly.
+> ```bash
+curl -u user:secret http://api.example.com/api/hello
+```
 
-> **✅ Correct approach**
->
-> Read it from `SecurityProperties` as our tests do, or set a fixed test user with `spring.security.user.*` in test properties.
-
-> **❌ Thinking Swagger annotations secure the API**
->
-> `@SecurityScheme` only documents.
+**Why it happens.** It works locally, and Base64 looks like encryption. **Risk.** The password travels with every request and can be decoded by anybody who sees the traffic (Exercise 3).
 
 > **✅ Correct approach**
 >
-> Security is configured in Spring Security; Swagger annotations describe it.
+> Terminate TLS in front of the application and enable HSTS; use Basic only over HTTPS (01.05).
+
+**Verification.** `curl -v` against the production URL shows a TLS handshake, and the response carries `Strict-Transport-Security`.
+
+### 6 · Hard-coding the generated password
+
+> **❌ Wrong approach**
+>
+> ```text
+.header(AUTHORIZATION, basic("user", "8e557245-73e2-4286-969a-ff57fe326336"))
+```
+
+**Why it happens.** The password from the log works once, so it is pasted into a test or a script. **Risk.** It changes on every start: the tests fail at random and the script breaks after every deployment.
+
+> **✅ Correct approach**
+>
+> Read it from the `SecurityProperties` bean, as our tests do, or set a fixed test user with `spring.security.user.*` in test properties.
+
+**Verification.** Run `./mvnw test` twice: the tests pass both times with two different passwords.
+
+### 7 · Thinking Swagger annotations secure the API
+
+> **❌ Wrong approach**
+>
+> ```java
+@SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic")
+```
+
+**Why it happens.** The annotation has "Security" in its name and adds a lock icon to Swagger UI. **Risk.** Removing the security starter would leave the lock icons in place and the API completely open.
+
+> **✅ Correct approach**
+>
+> Security is configured in Spring Security; Swagger annotations only describe it.
+
+**Verification.** Remove the starter temporarily: Swagger still shows the locks, but `curl /api/hello` answers 200. Put it back.
 
 ## 15. Production Considerations
 
@@ -1230,148 +1741,201 @@ Spring Security 6+ integrates with Micrometer Observation: filter chain processi
 - Use HTTPS everywhere.
 - Disable Swagger in production with `springdoc.api-docs.enabled=false` and `springdoc.swagger-ui.enabled=false`, or protect it with a role.
 
+### Containerization and cloud deployment
+
+The generated password ends up in container logs, which are often shipped to central logging systems and readable by many people. Every new container also gets a new password, so a rolling update changes the password while clients still use the old one. Both are reasons to replace the default user before a container ever leaves a laptop.
+
+### Configuration and secrets
+
+When you set a password with `spring.security.user.password`, inject it from an environment variable (`SPRING_SECURITY_USER_PASSWORD`) or a secret store, never from a committed file. Module 30 covers secrets management.
+
+### Maintenance and upgrades
+
+Defaults change between major versions: Spring Security 6 started securing error dispatches, Spring Security 7 added factor authorities, Spring Boot 4 moved packages. Tests like those of Chapter 13 are what tells you, after an upgrade, which default changed.
+
 ## 16. Interview Preparation
 
 ### Beginner questions
 
 **1. What happens when you add spring-boot-starter-security to a Spring Boot web application?**
 
-**Answer:** Every endpoint requires authentication; form login and HTTP Basic are enabled; one user named `user` with a random password is created.
+**Short answer:** Every endpoint requires authentication; form login and HTTP Basic are enabled; one user named `user` with a random password is created.
 
-**Explanation:** Spring Boot's auto-configuration registers a default `SecurityFilterChain` and an `InMemoryUserDetailsManager`. Secure by default means you opt out, not in.
+**Detailed explanation:** Spring Boot's auto-configuration registers a default `SecurityFilterChain` and an `InMemoryUserDetailsManager`. Secure by default means you opt out, not in.
+
+**Real-world context:** A legacy service gets the starter during an upgrade; every health check and integration test turns red at once. Knowing this answer saves the afternoon.
 
 **2. Where do you find the default password?**
 
-**Answer:** In the startup log: "Using generated security password: …".
+**Short answer:** In the startup log: "Using generated security password: …".
 
-**Explanation:** `SecurityProperties.User` generates a UUID; `UserDetailsServiceAutoConfiguration` logs it at WARN level because it was generated. It changes on each restart.
+**Detailed explanation:** `SecurityProperties.User` generates a UUID; `UserDetailsServiceAutoConfiguration` logs it at WARN level because it was generated. It changes on each restart.
+
+**Real-world context:** Support tickets after every restart ("the password stopped working") come from people who copied it from the log.
 
 **3. What is the difference between authentication and authorization?**
 
-**Answer:** Authentication establishes who you are; authorization decides what you may do.
+**Short answer:** Authentication establishes who you are; authorization decides what you may do.
 
-**Explanation:** In the filter chain, authentication filters (Basic, form login) run before `AuthorizationFilter`. The default authorization rule is simply "must be authenticated".
+**Detailed explanation:** In the filter chain, authentication filters (Basic, form login) run before `AuthorizationFilter`. The default authorization rule is simply "must be authenticated".
+
+**Real-world context:** Support triage: a login problem goes to the identity team, a permission problem to whoever owns the roles.
 
 **4. Why does curl get 401 but a browser gets a redirect?**
 
-**Answer:** Different entry points for different clients.
+**Short answer:** Different entry points for different clients.
 
-**Explanation:** A `DelegatingAuthenticationEntryPoint` sends requests that accept HTML to the login page and other requests to the HTTP Basic entry point.
+**Detailed explanation:** A `DelegatingAuthenticationEntryPoint` sends requests that accept HTML to the login page and other requests to the HTTP Basic entry point.
+
+**Real-world context:** A single-page app that receives a 302 to an HTML login page instead of a 401 shows a broken screen. Teams then add `X-Requested-With` or their own entry point.
 
 ### Intermediate questions
 
 **5. When does Spring Boot stop creating the default user?**
 
-**Answer:** When you define a `UserDetailsService`, `AuthenticationManager` or `AuthenticationProvider` bean (or OAuth2/SAML client registrations).
+**Short answer:** When you define a `UserDetailsService`, `AuthenticationManager` or `AuthenticationProvider` bean (or OAuth2/SAML client registrations).
 
-**Explanation:** `UserDetailsServiceAutoConfiguration` is guarded by `@ConditionalOnMissingBean` conditions. Setting `spring.security.user.*` keeps the default user but with your values.
+**Detailed explanation:** `UserDetailsServiceAutoConfiguration` is guarded by `@ConditionalOnMissingBean` conditions. Setting `spring.security.user.*` keeps the default user but with your values.
+
+**Real-world context:** A team keeps `spring.security.user.*` in production configuration after adding a user database, and believes a back-door account still exists.
 
 **6. What does {noop} mean in a stored password?**
 
-**Answer:** No encoding: plain text.
+**Short answer:** No encoding: plain text.
 
-**Explanation:** `DelegatingPasswordEncoder` reads the prefix to pick the algorithm. It allows mixing algorithms and migrating old hashes.
+**Detailed explanation:** `DelegatingPasswordEncoder` reads the prefix to pick the algorithm. It allows mixing algorithms and migrating old hashes.
+
+**Real-world context:** Migrating an old system: users with `{sha256}`, `{bcrypt}` and `{noop}` hashes can live side by side while passwords are upgraded at login.
 
 **7. Why is a POST with valid credentials rejected?**
 
-**Answer:** Missing CSRF token.
+**Short answer:** Missing CSRF token.
 
-**Explanation:** `CsrfFilter` runs before the authentication filters and rejects unsafe methods without a valid token.
+**Detailed explanation:** `CsrfFilter` runs before the authentication filters and rejects unsafe methods without a valid token.
+
+**Real-world context:** A team adds a webhook endpoint and is surprised that the partner's `POST` calls fail; the fix is a separate stateless chain, not disabling CSRF everywhere.
 
 **8. Which response headers does Spring Security add by default, and why?**
 
-**Answer:** `X-Content-Type-Options`, `X-Frame-Options`, cache control headers, `X-XSS-Protection: 0` and HSTS over HTTPS.
+**Short answer:** `X-Content-Type-Options`, `X-Frame-Options`, cache control headers, `X-XSS-Protection: 0` and HSTS over HTTPS.
 
-**Explanation:** They make the browser block MIME sniffing, clickjacking and caching of sensitive data.
+**Detailed explanation:** They make the browser block MIME sniffing, clickjacking and caching of sensitive data.
+
+**Real-world context:** Security scanners and penetration tests check these headers first; their absence shows up in every audit report.
 
 ### Senior questions
 
 **9. Explain DelegatingFilterProxy and FilterChainProxy.**
 
-**Answer:** `DelegatingFilterProxy` is a servlet filter that delegates to the Spring bean `springSecurityFilterChain`, a `FilterChainProxy`, which selects the matching `SecurityFilterChain` and runs its filters.
+**Short answer:** `DelegatingFilterProxy` is a servlet filter that delegates to the Spring bean `springSecurityFilterChain`, a `FilterChainProxy`, which selects the matching `SecurityFilterChain` and runs its filters.
 
-**Explanation:** It bridges the servlet container lifecycle and the Spring container, allows lazy bean lookup, and gives Spring Security one central entry point for clearing the context, firewalling requests and debugging.
+**Detailed explanation:** It bridges the servlet container lifecycle and the Spring container, allows lazy bean lookup, and gives Spring Security one central entry point for clearing the context, firewalling requests and debugging.
+
+**Real-world context:** Debugging "my filter is never called" usually ends in this answer: the filter was registered with Tomcat instead of in the security chain.
 
 **10. Why can a CSRF failure show as 401 on a real server?**
 
-**Answer:** The 403 is forwarded to `/error`; error dispatches are authorized too, and the forwarded request is anonymous.
+**Short answer:** The 403 is forwarded to `/error`; error dispatches are authorized too, and the forwarded request is anonymous.
 
-**Explanation:** Since Spring Security 6 all dispatcher types are secured. Permit `/error` in your own chain to see the original status.
+**Detailed explanation:** Since Spring Security 6 all dispatcher types are secured. Permit `/error` in your own chain to see the original status.
+
+**Real-world context:** Monitoring shows 401 spikes on a form application. They are CSRF failures on expired sessions, hidden behind the error forward.
 
 **11. In what order do the default filters run, and why does the order matter?**
 
-**Answer:** Headers → CSRF → logout → form login → login/logout pages → Basic → request cache → anonymous → exception translation → authorization.
+**Short answer:** Headers → CSRF → logout → form login → login/logout pages → Basic → request cache → anonymous → exception translation → authorization.
 
-**Explanation:** Headers must be written even for rejected requests; CSRF is checked before credentials are processed; anonymous comes after all real authentication; exception translation must wrap authorization to catch its exceptions.
+**Detailed explanation:** Headers must be written even for rejected requests; CSRF is checked before credentials are processed; anonymous comes after all real authentication; exception translation must wrap authorization to catch its exceptions.
+
+**Real-world context:** A custom filter placed at the wrong position sees no authenticated user, or runs after the request was already refused.
 
 ### Architect questions
 
 **12. Is the default configuration fit for production? What would you change first?**
 
-**Answer:** No. First: a real user store with hashed passwords, an explicit `SecurityFilterChain` with per-endpoint rules, one authentication mechanism per client type, and HTTPS.
+**Short answer:** No. First: a real user store with hashed passwords, an explicit `SecurityFilterChain` with per-endpoint rules, one authentication mechanism per client type, and HTTPS.
 
-**Explanation:** Shared credentials prevent accountability, secrets in logs violate basic hygiene, and the defaults scale badly across instances.
+**Detailed explanation:** Shared credentials prevent accountability, secrets in logs violate basic hygiene, and the defaults scale badly across instances.
+
+**Real-world context:** Security review before go-live: the reviewer searches the log for "generated security password" first.
 
 **13. How would you secure a system with both a browser UI and machine clients?**
 
-**Answer:** Two `SecurityFilterChain`s ordered with `@Order` and `securityMatcher`: session + CSRF for the UI, stateless tokens for `/api/**`.
+**Short answer:** Two `SecurityFilterChain`s ordered with `@Order` and `securityMatcher`: session + CSRF for the UI, stateless tokens for `/api/**`.
 
-**Explanation:** Each chain has the minimum features its client needs. The default single chain serving both with form login and Basic is a compromise suited only to development. Module 20 covers multiple chains.
+**Detailed explanation:** Each chain has the minimum features its client needs. The default single chain serving both with form login and Basic is a compromise suited only to development. Module 20 covers multiple chains.
+
+**Real-world context:** A company portal with a web UI and a mobile API: two chains, one with sessions and CSRF, one stateless with tokens.
+
+## Part 6 · Practice
+
+Make the knowledge your own: exercises, a summary, where to read more, and what comes next.
 
 ## 17. Hands-On Exercises
 
-### Exercise 1 · Fix the default user
+Each exercise starts from the finished project. Run `./mvnw test` before and after.
 
-Add `spring.security.user.name=admin` and `spring.security.user.password=secret` to `application.properties`. Restart. Is the password still logged? Which test now fails, and why? Revert afterwards.
+#### Exercise 1 · Give the default user a fixed password (Modify)
 
-### Exercise 2 · Watch the filters
+**Goal.** See which defaults depend on properties.
 
-Enable `logging.level.org.springframework.security=TRACE`, call `/api/hello` with and without credentials and follow the log line by line. Write down which filter made the decision in each case.
+**Hints.** Add `spring.security.user.name=admin` and `spring.security.user.password=secret` to `application.properties`. Restart and read the log.
 
-### Exercise 3 · Decode Basic by hand
+**Expected result.** No generated password is logged. `defaultUserIsNamedUser` and `defaultPasswordIsARandomUuid` fail, because the user is no longer `user` with a UUID. Revert afterwards.
 
-Run `curl -v -u user:<password> ...`, copy the `Authorization` header value and decode it with `echo <value> | base64 -d`. What does this tell you about HTTP Basic without HTTPS?
+#### Exercise 2 · Watch the filters decide (Modify)
 
-### Exercise 4 · Send a valid CSRF token
+**Goal.** Find the filter behind each answer.
 
-Log in through the browser, open the developer tools, copy the `_csrf` value from the login form and send `POST /api/echo` with the header `X-CSRF-TOKEN` and the `JSESSIONID` cookie. Which status do you get now?
+**Hints.** Enable `logging.level.org.springframework.security=TRACE`. Call `/api/hello` with and without credentials and follow the log line by line.
 
-### Exercise 5 · Back-off in action
+**Expected result.** You can name the filter that made the decision for rows 1, 2 and 6 of the matrix (compare with the table at the end of Chapter 9).
 
-Add a `@Bean UserDetailsService` that returns an `InMemoryUserDetailsManager` with your own user (password `{noop}test`). Restart: is the generated password still printed? Write a test that proves it.
+#### Exercise 3 · Decode HTTP Basic by hand (Break)
 
-### Exercise 6 · Add a test
+**Goal.** See why Basic needs HTTPS.
 
-Write a test that checks that `GET /logout` returns the generated logout page, and one that sends `X-Requested-With: XMLHttpRequest` together with `Accept: text/html`. Predict the status first (401 or 302), then explain the result with the entry point rules from chapter 8.
+**Hints.** Run `curl -v -u user:<password> http://localhost:8080/api/hello`, copy the value after `Authorization: Basic` and decode it with `echo <value> | base64 -d`.
 
-## 18. Further Reading
+**Expected result.** The output is `user:<password>` in plain text. Anybody who can read the traffic can do the same.
 
-### Official Spring documentation
+#### Exercise 4 · Send a valid CSRF token (Fix)
 
-- Spring Security reference, Servlet architecture: [docs.spring.io/spring-security/reference/servlet/architecture.html](https://docs.spring.io/spring-security/reference/servlet/architecture.html)
-- Spring Security reference, Getting started with Spring Boot: [docs.spring.io/spring-security/reference/servlet/getting-started.html](https://docs.spring.io/spring-security/reference/servlet/getting-started.html)
-- Spring Security reference, Authentication architecture: [docs.spring.io/spring-security/reference/servlet/authentication/architecture.html](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)
-- Spring Boot reference, Spring Security: [docs.spring.io/spring-boot/reference/web/spring-security.html](https://docs.spring.io/spring-boot/reference/web/spring-security.html)
-- springdoc-openapi: [springdoc.org](https://springdoc.org/)
+**Goal.** Make row 8 succeed the right way.
 
-### OWASP references
+**Hints.** Log in through the browser, open the developer tools, copy the `_csrf` value from the login form and the `JSESSIONID` cookie. Send `POST /api/echo` with the header `X-CSRF-TOKEN` and the cookie.
 
-- OWASP Authentication Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
-- OWASP Cross-Site Request Forgery Prevention Cheat Sheet: [cheatsheetseries.owasp.org/…/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
-- OWASP HTTP Headers Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
+**Expected result.** 200 with `You said: hi`. The protection was never in the way of legitimate clients that hold the token.
 
-### RFC references
+#### Exercise 5 · Make Spring Boot back off (Extend)
 
-- RFC 7617 - The 'Basic' HTTP Authentication Scheme
-- RFC 9110 - HTTP Semantics (status codes 401 and 403, `WWW-Authenticate`)
-- RFC 6797 - HTTP Strict Transport Security
-- RFC 7034 - HTTP Header Field X-Frame-Options
+**Goal.** See auto-configuration step aside.
 
-### In this series
+**Hints.** Add a `@Bean UserDetailsService` that returns an `InMemoryUserDetailsManager` with your own user (password `{noop}test`). Restart.
 
-01.03 InMemoryUserDetailsManager · 01.04 PasswordEncoder · 01.05 HTTP Basic · 01.06 SecurityFilterChain · 01.12 AuthenticationEntryPoint · 01.14 Testing Secured Endpoints · 02.12 CSRF in Form Login · 15 CSRF Protection · 20 Spring Security Internals · 23 Security Headers
+**Expected result.** No generated password in the log; your user can log in, `user` cannot. Write a test that proves it. 01.03 builds on exactly this.
 
-## 19. Summary
+#### Exercise 6 · Predict the entry point (Extend)
+
+**Goal.** Understand how the entry point is chosen.
+
+**Hints.** Write a test that sends `Accept: text/html` together with `X-Requested-With: XMLHttpRequest`. Predict 401 or 302 first, then check Chapter 9, "How the entry point is chosen".
+
+**Expected result.** 401: requests marked as JavaScript calls get the Basic entry point even when they accept HTML, so a single-page app is not sent to an HTML page.
+
+#### Exercise 7 · Open the error page (Fix)
+
+**Goal.** See the original CSRF status.
+
+**Hints.** Look ahead to 01.02: it permits `/error`. Without writing a security configuration yet, compare the curl result of row 8 with the MockMvc test result.
+
+**Expected result.** You can explain why the server says 401 and the test says 403, and you know which line in 01.02 makes both say 403.
+
+## 18. Summary
+
+### Back to the bookshop
+
+On Friday the contractor's script got `200 OK` everywhere. After one line in `pom.xml` it gets 401 everywhere, browsers get a login page, a `POST` needs a token, and every answer carries protective headers. Alice wrote no security code. Bob's question, "what would have happened?", now has an answer, and so does the next one: "what exactly protects us?"
 
 ### What was learned
 
@@ -1400,9 +1964,36 @@ Adding `spring-boot-starter-security` turns an open application into a protected
 - **Strategy**: entry points, password encoders and authentication providers are interchangeable strategies.
 - **Convention over configuration**: auto-configuration with conditional back-off.
 
+## 19. Further Reading
+
+### Official Spring documentation
+
+- Spring Security reference, Servlet architecture: [docs.spring.io/spring-security/reference/servlet/architecture.html](https://docs.spring.io/spring-security/reference/servlet/architecture.html)
+- Spring Security reference, Getting started with Spring Boot: [docs.spring.io/spring-security/reference/servlet/getting-started.html](https://docs.spring.io/spring-security/reference/servlet/getting-started.html)
+- Spring Security reference, Authentication architecture: [docs.spring.io/spring-security/reference/servlet/authentication/architecture.html](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)
+- Spring Boot reference, Spring Security: [docs.spring.io/spring-boot/reference/web/spring-security.html](https://docs.spring.io/spring-boot/reference/web/spring-security.html)
+- springdoc-openapi: [springdoc.org](https://springdoc.org/)
+
+### OWASP references
+
+- OWASP Authentication Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- OWASP Cross-Site Request Forgery Prevention Cheat Sheet: [cheatsheetseries.owasp.org/…/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+- OWASP HTTP Headers Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
+
+### RFC references
+
+- RFC 7617 - The 'Basic' HTTP Authentication Scheme
+- RFC 9110 - HTTP Semantics (status codes 401 and 403, `WWW-Authenticate`)
+- RFC 6797 - HTTP Strict Transport Security
+- RFC 7034 - HTTP Header Field X-Frame-Options
+
+### In this series
+
+01.03 InMemoryUserDetailsManager · 01.04 PasswordEncoder · 01.05 HTTP Basic · 01.06 SecurityFilterChain · 01.12 AuthenticationEntryPoint · 01.14 Testing Secured Endpoints · 02.12 CSRF in Form Login · 15 CSRF Protection · 20 Spring Security Internals · 23 Security Headers
+
 ## 20. Next Tutorial
 
-## 01.02 Authentication vs Authorization
+### 01.02 Authentication vs Authorization
 
 In this tutorial Spring Boot answered the first question of security, *who are you?*, with one generated user, and gave a trivial answer to the second one: every authenticated user may do everything.
 
@@ -1416,116 +2007,217 @@ flowchart TB
 
 *Figure 20.1 - The road ahead in module 01.*
 
+> **A problem this project cannot handle yet**
+>
+> Bob wants to read the sales report; Alice, from support, must not. With the defaults there is one shared user and one rule: logged in or not. The application cannot tell Alice from Bob, and even if it could, it has no way to say "logged in, but not allowed". That is the second question of security, and the topic of 01.02.
+
 ## Appendix A: Annotation Reference
 
 Every annotation used in this tutorial. No Spring Security annotation is used, which is itself the lesson.
 
-### @SpringBootApplication
+#### @SpringBootApplication
 
-**Purpose.** Combines `@SpringBootConfiguration`, `@EnableAutoConfiguration` and `@ComponentScan`. **Lifecycle.** Processed once at startup; auto-configuration (including security) runs after your own beans are registered so it can back off. **Example.** `DefaultSecurityApplication`. **Common mistake.** Placing it in a sub-package so that controllers in sibling packages are not scanned. **Related.** `@EnableAutoConfiguration`, `@ComponentScan`.
+- **Purpose:** Combines `@SpringBootConfiguration`, `@EnableAutoConfiguration` and `@ComponentScan`.
+- **Lifecycle:** Processed once at startup; auto-configuration (including security) runs after your own beans are registered so it can back off.
+- **Example:** `DefaultSecurityApplication`.
+- **Common mistake:** Placing it in a sub-package so that controllers in sibling packages are not scanned.
+- **Related:** `@EnableAutoConfiguration`, `@ComponentScan`.
 
-### @Configuration
+#### @Configuration
 
-**Purpose.** Marks a class that contributes bean definitions or configuration metadata. **Lifecycle.** Parsed at startup; proxied so that `@Bean` methods return singletons. **Example.** `OpenApiConfig`. **Common mistake.** Forgetting it on a class with `@Bean` methods, which then run in "lite" mode. **Related.** `@Bean`, `@EnableWebSecurity` (01.06).
+- **Purpose:** Marks a class that contributes bean definitions or configuration metadata.
+- **Lifecycle:** Parsed at startup; proxied so that `@Bean` methods return singletons.
+- **Example:** `OpenApiConfig`.
+- **Common mistake:** Forgetting it on a class with `@Bean` methods, which then run in "lite" mode.
+- **Related:** `@Bean`, `@EnableWebSecurity` (01.06).
 
-### @RestController
+#### @RestController
 
-**Purpose.** `@Controller` + `@ResponseBody`: return values are written to the response body (JSON). **Lifecycle.** Singleton bean; methods invoked by `DispatcherServlet` after the security filters. **Example.** `HelloController`. **Common mistake.** Assuming a controller can protect itself without security configuration. **Related.** `@Controller`, `@ResponseBody`.
+- **Purpose:** `@Controller` + `@ResponseBody`: return values are written to the response body (JSON).
+- **Lifecycle:** Singleton bean; methods invoked by `DispatcherServlet` after the security filters.
+- **Example:** `HelloController`.
+- **Common mistake:** Assuming a controller can protect itself without security configuration.
+- **Related:** `@Controller`, `@ResponseBody`.
 
-### @RequestMapping
+#### @RequestMapping
 
-**Purpose.** Maps a URL prefix (on a class) or a URL and method (on a method). **Lifecycle.** Registered at startup in `RequestMappingHandlerMapping`. **Example.** `@RequestMapping("/api")`. **Common mistake.** Securing `/api/**` in one place and mapping under `/API` elsewhere. **Related.** `@GetMapping`, `@PostMapping`.
+- **Purpose:** Maps a URL prefix (on a class) or a URL and method (on a method).
+- **Lifecycle:** Registered at startup in `RequestMappingHandlerMapping`.
+- **Example:** `@RequestMapping("/api")`.
+- **Common mistake:** Securing `/api/**` in one place and mapping under `/API` elsewhere.
+- **Related:** `@GetMapping`, `@PostMapping`.
 
-### @GetMapping / @PostMapping
+#### @GetMapping / @PostMapping
 
-**Purpose.** Shortcuts for `@RequestMapping(method = GET/POST)`. **Lifecycle.** As above. **Example.** `@GetMapping("/hello")`, `@PostMapping("/echo")`. **Common mistake.** Changing state in a GET handler: CSRF protection only covers unsafe methods. **Related.** `@PutMapping`, `@DeleteMapping`, `@PatchMapping`.
+- **Purpose:** Shortcuts for `@RequestMapping(method = GET/POST)`.
+- **Lifecycle:** As above.
+- **Example:** `@GetMapping("/hello")`, `@PostMapping("/echo")`.
+- **Common mistake:** Changing state in a GET handler: CSRF protection only covers unsafe methods.
+- **Related:** `@PutMapping`, `@DeleteMapping`, `@PatchMapping`.
 
-### @RequestBody
+#### @RequestBody
 
-**Purpose.** Reads the request body into a parameter with an `HttpMessageConverter` (Jackson). **Lifecycle.** Per request. **Example.** `echo(@RequestBody EchoRequest request)`. **Common mistake.** Missing `Content-Type: application/json` → 415. **Related.** `@Valid`, `@ResponseBody`.
+- **Purpose:** Reads the request body into a parameter with an `HttpMessageConverter` (Jackson).
+- **Lifecycle:** Per request.
+- **Example:** `echo(@RequestBody EchoRequest request)`.
+- **Common mistake:** Missing `Content-Type: application/json` → 415.
+- **Related:** `@Valid`, `@ResponseBody`.
 
-### @OpenAPIDefinition
+#### @OpenAPIDefinition
 
-**Purpose.** Global OpenAPI metadata: info, servers, security requirements. **Lifecycle.** Read by springdoc when the document is first built. **Example.** On `OpenApiConfig`. **Common mistake.** Declaring it twice in different classes. **Related.** `@Info`, `@SecurityRequirement`.
+- **Purpose:** Global OpenAPI metadata: info, servers, security requirements.
+- **Lifecycle:** Read by springdoc when the document is first built.
+- **Example:** On `OpenApiConfig`.
+- **Common mistake:** Declaring it twice in different classes.
+- **Related:** `@Info`, `@SecurityRequirement`.
 
-### @Info
+#### @Info
 
-**Purpose.** Title, version and description of the API. **Lifecycle.** As above. **Example.** `@Info(title = "Tutorial 01.01 - Default Security", version = "1.0")`. **Common mistake.** None of significance. **Related.** `@Contact`, `@License`.
+- **Purpose:** Title, version and description of the API.
+- **Lifecycle:** As above.
+- **Example:** `@Info(title = "Tutorial 01.01 - Default Security", version = "1.0")`.
+- **Common mistake:** None of significance.
+- **Related:** `@Contact`, `@License`.
 
-### @SecurityScheme
+#### @SecurityScheme
 
-**Purpose.** Declares an authentication scheme in the OpenAPI document. **Lifecycle.** As above. **Example.** `@SecurityScheme(name = "basicAuth", type = HTTP, scheme = "basic")`. **Common mistake.** Believing it secures endpoints. It only documents them. **Related.** `@SecurityRequirement`.
+- **Purpose:** Declares an authentication scheme in the OpenAPI document.
+- **Lifecycle:** As above.
+- **Example:** `@SecurityScheme(name = "basicAuth", type = HTTP, scheme = "basic")`.
+- **Common mistake:** Believing it secures endpoints. It only documents them.
+- **Related:** `@SecurityRequirement`.
 
-### @SecurityRequirement
+#### @SecurityRequirement
 
-**Purpose.** States that operations need a declared scheme; Swagger UI then sends its credentials. **Lifecycle.** As above. **Example.** `security = @SecurityRequirement(name = "basicAuth")`. **Common mistake.** Misspelling the scheme name; the constant `BASIC_AUTH` prevents it. **Related.** `@SecurityScheme`.
+- **Purpose:** States that operations need a declared scheme; Swagger UI then sends its credentials.
+- **Lifecycle:** As above.
+- **Example:** `security = @SecurityRequirement(name = "basicAuth")`.
+- **Common mistake:** Misspelling the scheme name; the constant `BASIC_AUTH` prevents it.
+- **Related:** `@SecurityScheme`.
 
-### @Tag, @Operation, @ApiResponse
+#### @Tag, @Operation, @ApiResponse
 
-**Purpose.** Group endpoints, describe them and document their status codes. **Lifecycle.** As above. **Example.** `@ApiResponse(responseCode = "401", description = "No or wrong credentials")`. **Common mistake.** Documenting only 200 and hiding 401/403 from API consumers. **Related.** `@Parameter`, `@Schema`.
+- **Purpose:** Group endpoints, describe them and document their status codes.
+- **Lifecycle:** As above.
+- **Example:** `@ApiResponse(responseCode = "401", description = "No or wrong credentials")`.
+- **Common mistake:** Documenting only 200 and hiding 401/403 from API consumers.
+- **Related:** `@Parameter`, `@Schema`.
 
-### @SpringBootTest
+#### @SpringBootTest
 
-**Purpose.** Starts the full application context for a test. **Lifecycle.** Context cached and reused across test classes with the same configuration. **Example.** Both test classes. **Common mistake.** Using it for every small test; slices like `@WebMvcTest` are faster where they suffice. **Related.** `@WebMvcTest`, `@AutoConfigureMockMvc`.
+- **Purpose:** Starts the full application context for a test.
+- **Lifecycle:** Context cached and reused across test classes with the same configuration.
+- **Example:** Both test classes.
+- **Common mistake:** Using it for every small test; slices like `@WebMvcTest` are faster where they suffice.
+- **Related:** `@WebMvcTest`, `@AutoConfigureMockMvc`.
 
-### @AutoConfigureMockMvc
+#### @AutoConfigureMockMvc
 
-**Purpose.** Creates a `MockMvc` bean wired with the application's filters, including `springSecurityFilterChain`. **Lifecycle.** Per test context. **Example.** `HelloControllerSecurityTests`. **Common mistake.** Using the Spring Boot 3 package; in Boot 4 it is `org.springframework.boot.webmvc.test.autoconfigure`. **Related.** `@SpringBootTest`.
+- **Purpose:** Creates a `MockMvc` bean wired with the application's filters, including `springSecurityFilterChain`.
+- **Lifecycle:** Per test context.
+- **Example:** `HelloControllerSecurityTests`.
+- **Common mistake:** Using the Spring Boot 3 package; in Boot 4 it is `org.springframework.boot.webmvc.test.autoconfigure`.
+- **Related:** `@SpringBootTest`.
 
-### @Autowired, @Test
+#### @Autowired, @Test
 
-**Purpose.** Inject beans into test fields; mark a JUnit 5 test method. **Lifecycle.** Injection happens once per test instance; each `@Test` runs in a new instance. **Common mistake.** Importing `org.junit.Test` (JUnit 4) instead of `org.junit.jupiter.api.Test`. **Related.** `@BeforeEach`, `@MockitoBean`.
+- **Purpose:** Inject beans into test fields; mark a JUnit 5 test method.
+- **Lifecycle:** Injection happens once per test instance; each `@Test` runs in a new instance.
+- **Common mistake:** Importing `org.junit.Test` (JUnit 4) instead of `org.junit.jupiter.api.Test`.
+- **Related:** `@BeforeEach`, `@MockitoBean`.
 
 ## Appendix B: Class Reference
 
-### SecurityFilterChain
+#### SecurityFilterChain
 
-**Purpose.** An ordered list of filters plus a matcher that says which requests it handles. **Methods.** `matches(HttpServletRequest)`, `getFilters()`. **Relationships.** Held by `FilterChainProxy`; built with `HttpSecurity`. **Usage.** Boot registers one default; you replace it in 01.06. **Example.** `securityFilterChain.getFilters()` in `DefaultSecurityApplicationTests`.
+- **Purpose:** An ordered list of filters plus a matcher that says which requests it handles.
+- **Methods:** `matches(HttpServletRequest)`, `getFilters()`.
+- **Relationships:** Held by `FilterChainProxy`; built with `HttpSecurity`.
+- **Usage:** Boot registers one default; you replace it in 01.06.
+- **Example:** `securityFilterChain.getFilters()` in `DefaultSecurityApplicationTests`.
 
-### FilterChainProxy
+#### FilterChainProxy
 
-**Purpose.** The `springSecurityFilterChain` bean; runs the first matching chain. **Methods.** `doFilter(...)`, `getFilterChains()`. **Relationships.** Called by `DelegatingFilterProxy`; contains `SecurityFilterChain`s; applies the `HttpFirewall`. **Usage.** Rarely touched directly; useful for debugging.
+- **Purpose:** The `springSecurityFilterChain` bean; runs the first matching chain.
+- **Methods:** `doFilter(...)`, `getFilterChains()`.
+- **Relationships:** Called by `DelegatingFilterProxy`; contains `SecurityFilterChain`s; applies the `HttpFirewall`.
+- **Usage:** Rarely touched directly; useful for debugging.
 
-### DelegatingFilterProxy
+#### DelegatingFilterProxy
 
-**Purpose.** Servlet filter that delegates to a Spring bean. **Methods.** `doFilter(...)`, `initDelegate(...)`. **Relationships.** Registered in Tomcat by `SecurityFilterAutoConfiguration` through `DelegatingFilterProxyRegistrationBean`. **Usage.** Automatic in Spring Boot.
+- **Purpose:** Servlet filter that delegates to a Spring bean.
+- **Methods:** `doFilter(...)`, `initDelegate(...)`.
+- **Relationships:** Registered in Tomcat by `SecurityFilterAutoConfiguration` through `DelegatingFilterProxyRegistrationBean`.
+- **Usage:** Automatic in Spring Boot.
 
-### SecurityProperties
+#### SecurityProperties
 
-**Purpose.** Binds `spring.security.*`. **Methods.** `getUser().getName()`, `getUser().getPassword()`, `getUser().isPasswordGenerated()`, `getUser().getRoles()`, `getFilter().getOrder()`. **Relationships.** Read by `UserDetailsServiceAutoConfiguration`. **Usage.** Our tests read the generated password from it. **Package (Boot 4).** `org.springframework.boot.security.autoconfigure`.
+- **Purpose:** Binds `spring.security.*`.
+- **Methods:** `getUser().getName()`, `getUser().getPassword()`, `getUser().isPasswordGenerated()`, `getUser().getRoles()`, `getFilter().getOrder()`.
+- **Relationships:** Read by `UserDetailsServiceAutoConfiguration`.
+- **Usage:** Our tests read the generated password from it.
+- **Package (Boot 4):** `org.springframework.boot.security.autoconfigure`.
 
-### UserDetailsService / InMemoryUserDetailsManager
+#### UserDetailsService / InMemoryUserDetailsManager
 
-**Purpose.** Load users by name; the in-memory implementation also creates, updates and deletes users. **Methods.** `loadUserByUsername(String)`, `createUser(UserDetails)`, `userExists(String)`, `changePassword(...)`. **Relationships.** Used by `DaoAuthenticationProvider`. **Usage.** Created by Boot here; by you in 01.03. **Example.** `userDetailsService.loadUserByUsername("user")`.
+- **Purpose:** Load users by name; the in-memory implementation also creates, updates and deletes users.
+- **Methods:** `loadUserByUsername(String)`, `createUser(UserDetails)`, `userExists(String)`, `changePassword(...)`.
+- **Relationships:** Used by `DaoAuthenticationProvider`.
+- **Usage:** Created by Boot here; by you in 01.03.
+- **Example:** `userDetailsService.loadUserByUsername("user")`.
 
-### UserDetails
+#### UserDetails
 
-**Purpose.** Read-only view of a user for Spring Security. **Methods.** `getUsername()`, `getPassword()`, `getAuthorities()`, `isEnabled()`, `isAccountNonLocked()`, `isAccountNonExpired()`, `isCredentialsNonExpired()`. **Relationships.** Returned by `UserDetailsService`; becomes the principal of the `Authentication`. **Usage.** Built with `User.withUsername(...)` from 01.03 on.
+- **Purpose:** Read-only view of a user for Spring Security.
+- **Methods:** `getUsername()`, `getPassword()`, `getAuthorities()`, `isEnabled()`, `isAccountNonLocked()`, `isAccountNonExpired()`, `isCredentialsNonExpired()`.
+- **Relationships:** Returned by `UserDetailsService`; becomes the principal of the `Authentication`.
+- **Usage:** Built with `User.withUsername(...)` from 01.03 on.
 
-### Authentication / SecurityContextHolder
+#### Authentication / SecurityContextHolder
 
-**Purpose.** Represents the caller; holds it for the current thread. **Methods.** `getPrincipal()`, `getAuthorities()`, `isAuthenticated()`; `SecurityContextHolder.getContext().getAuthentication()`. **Relationships.** Written by authentication filters, read by `AuthorizationFilter` and your code. **Usage.** Tutorials 01.09 and 01.10.
+- **Purpose:** Represents the caller; holds it for the current thread.
+- **Methods:** `getPrincipal()`, `getAuthorities()`, `isAuthenticated()`; `SecurityContextHolder.getContext().getAuthentication()`.
+- **Relationships:** Written by authentication filters, read by `AuthorizationFilter` and your code.
+- **Usage:** Tutorials 01.09 and 01.10.
 
-### ProviderManager / DaoAuthenticationProvider
+#### ProviderManager / DaoAuthenticationProvider
 
-**Purpose.** The default `AuthenticationManager` and the provider that authenticates with a `UserDetailsService` and a `PasswordEncoder`. **Methods.** `authenticate(Authentication)`, `supports(Class)`. **Relationships.** Called by `BasicAuthenticationFilter` and `UsernamePasswordAuthenticationFilter`. **Usage.** Tutorials 01.07 and 01.08.
+- **Purpose:** The default `AuthenticationManager` and the provider that authenticates with a `UserDetailsService` and a `PasswordEncoder`.
+- **Methods:** `authenticate(Authentication)`, `supports(Class)`.
+- **Relationships:** Called by `BasicAuthenticationFilter` and `UsernamePasswordAuthenticationFilter`.
+- **Usage:** Tutorials 01.07 and 01.08.
 
-### BasicAuthenticationFilter
+#### BasicAuthenticationFilter
 
-**Purpose.** Authenticates `Authorization: Basic` requests. **Methods.** `doFilterInternal(...)`. **Relationships.** Uses `BasicAuthenticationConverter`, the `AuthenticationManager` and the Basic entry point on failure. **Usage.** Enabled by `httpBasic()`.
+- **Purpose:** Authenticates `Authorization: Basic` requests.
+- **Methods:** `doFilterInternal(...)`.
+- **Relationships:** Uses `BasicAuthenticationConverter`, the `AuthenticationManager` and the Basic entry point on failure.
+- **Usage:** Enabled by `httpBasic()`.
 
-### CsrfFilter
+#### CsrfFilter
 
-**Purpose.** Issues and checks CSRF tokens. **Methods.** `doFilterInternal(...)`. **Relationships.** Uses a `CsrfTokenRepository` (session by default) and the `AccessDeniedHandler`. **Usage.** On by default; configured with `http.csrf(...)`.
+- **Purpose:** Issues and checks CSRF tokens.
+- **Methods:** `doFilterInternal(...)`.
+- **Relationships:** Uses a `CsrfTokenRepository` (session by default) and the `AccessDeniedHandler`.
+- **Usage:** On by default; configured with `http.csrf(...)`.
 
-### ExceptionTranslationFilter
+#### ExceptionTranslationFilter
 
-**Purpose.** Converts security exceptions into HTTP responses. **Methods.** `doFilter(...)`, `sendStartAuthentication(...)`. **Relationships.** Uses the `AuthenticationEntryPoint`, `AccessDeniedHandler` and `RequestCache`. **Usage.** Customised in 01.12 and 01.13.
+- **Purpose:** Converts security exceptions into HTTP responses.
+- **Methods:** `doFilter(...)`, `sendStartAuthentication(...)`.
+- **Relationships:** Uses the `AuthenticationEntryPoint`, `AccessDeniedHandler` and `RequestCache`.
+- **Usage:** Customised in 01.12 and 01.13.
 
-### AuthorizationFilter
+#### AuthorizationFilter
 
-**Purpose.** Last filter: decides whether the request may proceed. **Methods.** `doFilter(...)`. **Relationships.** Delegates to an `AuthorizationManager` built from `authorizeHttpRequests`. **Usage.** Default rule: `anyRequest().authenticated()`.
+- **Purpose:** Last filter: decides whether the request may proceed.
+- **Methods:** `doFilter(...)`.
+- **Relationships:** Delegates to an `AuthorizationManager` built from `authorizeHttpRequests`.
+- **Usage:** Default rule: `anyRequest().authenticated()`.
 
-### MockMvc
+#### MockMvc
 
-**Purpose.** Performs requests against the application without a network server. **Methods.** `perform(RequestBuilder)`, then `andExpect(...)`. **Relationships.** Runs the full filter chain when created by `@AutoConfigureMockMvc`; does not perform servlet error forwards. **Usage.** All security tests of this tutorial.
+- **Purpose:** Performs requests against the application without a network server.
+- **Methods:** `perform(RequestBuilder)`, then `andExpect(...)`.
+- **Relationships:** Runs the full filter chain when created by `@AutoConfigureMockMvc`; does not perform servlet error forwards.
+- **Usage:** All security tests of this tutorial.
