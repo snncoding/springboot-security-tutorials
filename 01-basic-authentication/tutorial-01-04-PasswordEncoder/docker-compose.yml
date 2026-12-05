@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    image: tutorial-01-04-password-encoder
+    container_name: tutorial-01-04-password-encoder
+    ports:
+      - "8080:8080"
+    # No environment variables for the users: they are defined in code (UserConfig), as BCrypt hashes.
+    # SPRING_SECURITY_USER_* would be ignored, because our UserDetailsService bean
+    # makes Spring Boot's default user disappear.
+    # No database in this step.
