@@ -8,7 +8,7 @@ README, PDF guide, docs, tests, Swagger UI, Postman collection and Docker setup.
 
 | # | Module | Steps |
 |---|---|---|
-| 01 | Basic Authentication | [01.01 Default Security](01-basic-authentication/tutorial-01-01-DefaultSecurity)<br>[01.02 Authentication vs Authorization](01-basic-authentication/tutorial-01-02-AuthenticationVsAuthorization)<br>[01.03 InMemoryUserDetailsManager](01-basic-authentication/tutorial-01-03-InMemoryUserDetailsManager)<br>[01.04 PasswordEncoder](01-basic-authentication/tutorial-01-04-PasswordEncoder)<br>[01.05 HTTP Basic](01-basic-authentication/tutorial-01-05-HttpBasic) |
+| 01 | Basic Authentication | [01.01 Default Security](01-basic-authentication/tutorial-01-01-DefaultSecurity)<br>[01.02 Authentication vs Authorization](01-basic-authentication/tutorial-01-02-AuthenticationVsAuthorization)<br>[01.03 InMemoryUserDetailsManager](01-basic-authentication/tutorial-01-03-InMemoryUserDetailsManager)<br>[01.04 PasswordEncoder](01-basic-authentication/tutorial-01-04-PasswordEncoder)<br>[01.05 HTTP Basic](01-basic-authentication/tutorial-01-05-HttpBasic)<br>[01.06 SecurityFilterChain](01-basic-authentication/tutorial-01-06-SecurityFilterChain) |
 | 02 | Form Login Authentication | coming soon |
 | 03 | JWT Authentication | coming soon |
 | 04 | JWT Refresh Token | coming soon |
