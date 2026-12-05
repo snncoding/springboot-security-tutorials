@@ -1,0 +1,150 @@
+package com.snncoding.security.inmemory.web;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static com.snncoding.security.inmemory.BasicAuth.alice;
+import static com.snncoding.security.inmemory.BasicAuth.basic;
+import static com.snncoding.security.inmemory.BasicAuth.bob;
+import static com.snncoding.security.inmemory.BasicAuth.carol;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * The access matrix of this tutorial: every endpoint, called by every kind of caller.
+ * <p>
+ * The authorization rules are the same as in 01.02. What changed is the user store: bob can now reach
+ * the admin endpoints, and carol shows that an account can exist and still not be allowed to log in.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class AccessMatrixTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    // ---------- /api/public/whoami: permitAll() ----------
+
+    @Test
+    void anonymousCallerIsAnonymousUser() throws Exception {
+        mockMvc.perform(get("/api/public/whoami"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("anonymousUser"))
+                .andExpect(jsonPath("$.authenticated").value(false));
+    }
+
+    @Test
+    void bobIsAuthenticatedWithBothRolesAndThePasswordFactor() throws Exception {
+        mockMvc.perform(get("/api/public/whoami").header(HttpHeaders.AUTHORIZATION, bob()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("bob"))
+                .andExpect(jsonPath("$.authenticated").value(true))
+                .andExpect(jsonPath("$.authorities",
+                        containsInAnyOrder("FACTOR_PASSWORD", "ROLE_ADMIN", "ROLE_USER")));
+    }
+
+    @Test
+    void userNameIsCaseInsensitiveButThePrincipalKeepsTheStoredName() throws Exception {
+        mockMvc.perform(get("/api/public/whoami")
+                        .header(HttpHeaders.AUTHORIZATION, basic("ALICE", "alice-password")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("alice"));
+    }
+
+    @Test
+    void passwordIsCaseSensitive() throws Exception {
+        mockMvc.perform(get("/api/public/whoami")
+                        .header(HttpHeaders.AUTHORIZATION, basic("alice", "ALICE-PASSWORD")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- carol: the account exists but is disabled ----------
+
+    @Test
+    void disabledCarolGets401EvenWithTheCorrectPassword() throws Exception {
+        mockMvc.perform(get("/api/hello").header(HttpHeaders.AUTHORIZATION, carol()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, containsString("Basic")));
+    }
+
+    @Test
+    void disabledCarolGets401EvenOnThePublicEndpoint() throws Exception {
+        mockMvc.perform(get("/api/public/whoami").header(HttpHeaders.AUTHORIZATION, carol()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- /api/user/**: hasRole('USER') ----------
+
+    @Test
+    void aliceOnUserEndpointGets200() throws Exception {
+        mockMvc.perform(get("/api/user/profile").header(HttpHeaders.AUTHORIZATION, alice()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void bobOnUserEndpointGets200() throws Exception {
+        mockMvc.perform(get("/api/user/profile").header(HttpHeaders.AUTHORIZATION, bob()))
+                .andExpect(status().isOk());
+    }
+
+    // ---------- /api/admin/report: hasRole('ADMIN') ----------
+
+    @Test
+    void anonymousCallerOnAdminEndpointGets401() throws Exception {
+        mockMvc.perform(get("/api/admin/report"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aliceOnAdminEndpointGets403() throws Exception {
+        mockMvc.perform(get("/api/admin/report").header(HttpHeaders.AUTHORIZATION, alice()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void bobOnAdminEndpointGets200() throws Exception {
+        // The cell that was empty in tutorial 01.02: finally somebody holds ROLE_ADMIN.
+        mockMvc.perform(get("/api/admin/report").header(HttpHeaders.AUTHORIZATION, bob()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Admin report: 42 new orders today."));
+    }
+
+    @Test
+    void bobWithWrongPasswordGets401() throws Exception {
+        mockMvc.perform(get("/api/admin/report").header(HttpHeaders.AUTHORIZATION, basic("bob", "wrong")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- /api/admin/users/{username}: hasRole('ADMIN') ----------
+
+    @Test
+    void bobCanReadTheUserStoreWithoutSeeingPasswords() throws Exception {
+        mockMvc.perform(get("/api/admin/users/carol").header(HttpHeaders.AUTHORIZATION, bob()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("carol"))
+                .andExpect(jsonPath("$.authorities[0]").value("ROLE_USER"))
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.accountNonLocked").value(true))
+                .andExpect(jsonPath("$.password").doesNotExist());
+    }
+
+    @Test
+    void bobGets404ForAnUnknownUser() throws Exception {
+        mockMvc.perform(get("/api/admin/users/mallory").header(HttpHeaders.AUTHORIZATION, bob()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aliceMayNotReadTheUserStore() throws Exception {
+        mockMvc.perform(get("/api/admin/users/bob").header(HttpHeaders.AUTHORIZATION, alice()))
+                .andExpect(status().isForbidden());
+    }
+}

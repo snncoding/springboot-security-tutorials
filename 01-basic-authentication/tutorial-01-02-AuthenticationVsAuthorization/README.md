@@ -2,11 +2,12 @@
 
 **Spring Security From Beginner To Architect** · Module 01 Basic Authentication · Step 2 of 15
 
-Who are you, and what may you do? The two questions of security, where Spring Security answers each one, and why one failure is 401 and the other 403.
+Who are you, and what may you do? Two questions, asked in a fixed order, and the reason one failure is a 401 and the other a 403.
 
 | Material | Where |
 |---|---|
-| Full guide (PDF) | [pdf/tutorial-01-02-guide.pdf](pdf/tutorial-01-02-guide.pdf) |
+| Full guide (PDF, English) | [pdf/tutorial-01-02-guide.pdf](pdf/tutorial-01-02-guide.pdf) |
+| Full guide (PDF, Turkish) | [pdf/tutorial-01-02-guide-tr.pdf](pdf/tutorial-01-02-guide-tr.pdf) |
 | Postman | [postman/collection.json](postman/collection.json), [postman/environment.json](postman/environment.json) |
 | Extra docs | [docs/](docs/) |
 
@@ -19,346 +20,292 @@ Quick start (user `alice`, password `alice-password`):
 
 ## Table of Contents
 
-- [1. Introduction](#1-introduction)
-- [2. Learning Objectives](#2-learning-objectives)
-- [3. Key Concepts](#3-key-concepts)
-- [4. Project Overview](#4-project-overview)
-- [5. Folder Structure](#5-folder-structure)
-- [6. Step-by-Step Implementation](#6-step-by-step-implementation)
-- [7. Source Code Deep Dive](#7-source-code-deep-dive)
-- [8. Spring Internals](#8-spring-internals)
-- [9. Database Design](#9-database-design)
-- [10. Swagger/OpenAPI Guide](#10-swaggeropenapi-guide)
-- [11. H2 Database Guide](#11-h2-database-guide)
-- [12. Docker Guide](#12-docker-guide)
-- [13. Testing Guide](#13-testing-guide)
-- [14. Common Mistakes](#14-common-mistakes)
-- [15. Production Considerations](#15-production-considerations)
-- [16. Interview Preparation](#16-interview-preparation)
-- [17. Hands-On Exercises](#17-hands-on-exercises)
-- [18. Further Reading](#18-further-reading)
-- [19. Summary](#19-summary)
-- [20. Next Tutorial](#20-next-tutorial)
+- [Part 1 · Discover](#part-1--discover)
+  - [1. The Story](#1-the-story)
+  - [2. What We Are Building](#2-what-we-are-building)
+  - [3. See the Final Result First](#3-see-the-final-result-first)
+- [Part 2 · Build](#part-2--build)
+  - [4. Project Setup](#4-project-setup)
+  - [5. Step-by-Step Implementation](#5-step-by-step-implementation)
+  - [6. Verify the Behaviour](#6-verify-the-behaviour)
+- [Part 3 · Understand](#part-3--understand)
+  - [7. Core Concepts](#7-core-concepts)
+  - [8. Source Code Deep Dive](#8-source-code-deep-dive)
+  - [9. Spring Security Internals](#9-spring-security-internals)
+- [Part 4 · Run and Test](#part-4--run-and-test)
+  - [10. Swagger/OpenAPI Guide](#10-swaggeropenapi-guide)
+  - [11. Database and H2 Guide](#11-database-and-h2-guide)
+  - [12. Docker Guide](#12-docker-guide)
+  - [13. Testing Guide](#13-testing-guide)
+- [Part 5 · Produce](#part-5--produce)
+  - [14. Common Mistakes](#14-common-mistakes)
+  - [15. Production Considerations](#15-production-considerations)
+  - [16. Interview Preparation](#16-interview-preparation)
+- [Part 6 · Practice](#part-6--practice)
+  - [17. Hands-On Exercises](#17-hands-on-exercises)
+  - [18. Summary](#18-summary)
+  - [19. Further Reading](#19-further-reading)
+  - [20. Next Tutorial](#20-next-tutorial)
 - [Appendix A: Annotation Reference](#appendix-a-annotation-reference)
 - [Appendix B: Class Reference](#appendix-b-class-reference)
 
-## 1. Introduction
+## Part 1 · Discover
 
-### The problem
+Before any code: the problem, the people involved, and what the finished application does.
 
-In tutorial 01.01 Spring Boot protected every endpoint with a single rule: *you must be logged in*. That rule mixes two different questions into one. A real application has to answer both of them, separately, for every request:
+## 1. The Story
 
-1. **Who are you?** This is **authentication**. The caller proves an identity, usually with a user name and password.
-2. **What may you do?** This is **authorization**. The application decides whether *this* identity may perform *this* action on *this* resource.
+### Monday morning at the bookshop
 
-A bank customer who logs in successfully is authenticated. That does not mean they may open the bank's admin console or read another customer's account. Mixing the two questions leads to the most common class of security bug in web applications: *broken access control*, number one in the OWASP Top 10. The application checks that somebody is logged in, but forgets to check whether that somebody is allowed.
+A small online bookshop has just moved its back office to a new REST API. Two people use it every day:
 
-### Why this solution was created
+- **Alice** works in customer support. She looks up customers and answers their questions.
+- **Bob** is the shop manager. Every morning he reads the sales report: how many orders came in, how much money the shop made.
 
-Spring Security separates the two questions by design. Authentication is done by *authentication filters* early in the filter chain; they turn credentials into an `Authentication` object. Authorization is done by the `AuthorizationFilter`, the very last filter, which only looks at that `Authentication` object and the request. The two phases never know about each other's internals. That is why you can replace HTTP Basic with JWT or OAuth2 later without touching a single authorization rule, and change authorization rules without touching login.
+The team followed tutorial 01.01 and switched on security. Every endpoint now says *"you must be logged in"*. Everybody was happy, until Alice, out of curiosity, typed the address of the sales report into her browser. She was logged in, so the application showed it to her. Margins, revenue, supplier prices: all of it.
 
-The HTTP specification makes the same separation with two status codes: `401 Unauthorized` for a missing or failed authentication, and `403 Forbidden` for a known caller who is not allowed. Spring Security maps its two phases onto exactly these codes.
+Nobody broke in. Alice used her own, valid login. The application simply never asked the second question.
 
-### Real world business examples
+### Two questions, not one
 
-- **Online shop.** Everybody may browse products (no authentication). Customers may see their own orders (authentication + ownership). Only staff may change prices (authentication + role).
-- **Hospital system.** A nurse and a doctor log in the same way. Both are authenticated. Only the doctor may prescribe medication: the difference is purely authorization.
-- **Support ticket after a release.** "I get 403 since yesterday" and "I get 401 since yesterday" point to completely different teams. 401 points to login, passwords, tokens or the identity provider; 403 points to roles, permissions and access rules. Knowing the difference saves hours.
+Every request that reaches a secured application has to answer two different questions, in this order:
+
+1. **Who are you?** The caller proves an identity, usually with a user name and a password. This is **authentication**.
+2. **What may you do?** The application decides whether *this* identity may perform *this* action. This is **authorization**.
+
+"You must be logged in" answers only the first question. Alice is who she says she is. That says nothing about whether she may read the sales report.
+
+> **An everyday analogy**
+>
+> At the airport, passport control checks *who you are*. Your boarding pass decides *which plane you may board*. A valid passport does not get you into the cockpit.
+
+### What happens if we ignore it
+
+- **Data leaks from the inside.** Most damaging access problems are not hackers guessing passwords, but valid users reaching data that was never meant for them. OWASP ranks this, *broken access control*, as the number one web application risk.
+- **Privilege escalation.** If a support account can reach manager functions, anyone who steals a support password owns the shop.
+- **Confusing support tickets.** "I get an error since the release" is useless. "I get 401" and "I get 403" point to two different problems and two different teams: one is about logging in, the other about permissions.
+- **Audits fail.** Regulations such as GDPR or PCI DSS require that people see only the data their job needs.
+
+### Real-world examples
+
+- **Hospital.** A nurse and a doctor log in the same way. Only the doctor may prescribe medication. The difference is purely authorization.
+- **Online banking.** Every customer logs in. Each may see only their own accounts.
+- **Company intranet.** Everybody reads the news page; only HR reads salaries.
+- **Public APIs.** The product catalogue is open to everybody, orders need a login, and price changes need a staff role.
 
 ### Common use cases
 
-- Public endpoints (product catalogue, health, documentation) next to protected ones.
-- Endpoints for every logged-in user next to endpoints for administrators.
-- Diagnosing access problems from status codes and logs.
-- Auditing: recording who logged in and who was refused what.
+- Public pages next to pages for logged-in users next to pages for administrators.
+- Telling a client exactly why a request failed: "log in first" or "you are not allowed".
+- Recording who logged in and who was refused what, for support and audits.
 
-### When NOT to use what you build here
+### When NOT to use what we build here
 
-> **This step is a teaching setup**
+> **This tutorial is a teaching setup**
 >
-> The single user `alice` is configured in `application.properties` with a plain-text password. That is acceptable for learning one concept at a time and nothing else. Tutorial 01.03 defines several users in code, 01.04 hashes passwords, and module 02 stores users in a database.
+> The application has a single user whose password sits in a configuration file in plain text. That is fine for learning one idea at a time and for nothing else. Tutorial 01.03 adds more users, 01.04 hashes passwords, and module 02 moves users into a database.
 
-The URL-based rules written here are the right tool for coarse decisions ("only admins under `/api/admin`"). They are the wrong tool for decisions that depend on the data itself ("only the owner of order 42"). Those belong in method security (module 07) or in the service layer.
+The rules we write decide by *address*: "everything under `/api/admin` is for managers". They cannot decide by *data*: "only the customer who placed order 42 may see it". Rules about data belong in method security (module 07) and object-level checks (module 14).
 
-## 2. Learning Objectives
+> **The question for this tutorial**
+>
+> When Alice is refused the sales report, and a stranger without any login is refused the same report, should both get the same answer? And if not, how does the application know which answer to give?
 
-After completing this tutorial you will understand:
+## 2. What We Are Building
 
-1. **Authentication vs authorization.** The two questions of security, in which order they are answered and why the order cannot be reversed.
-2. **401 vs 403.** Which failure produces which status code, and why the name *Unauthorized* of 401 is misleading.
-3. **The anonymous caller.** Why a request without credentials still has an `Authentication` object (`anonymousUser`, `ROLE_ANONYMOUS`).
-4. **Why anonymous callers get 401, not 403.** The decision inside `ExceptionTranslationFilter` between the entry point and the access denied handler.
-5. **Why wrong credentials fail even on public endpoints.** Authentication runs before authorization.
-6. **Roles and authorities.** How `spring.security.user.roles=USER` becomes `ROLE_USER`, and what the Spring Security 7 factor authority `FACTOR_PASSWORD` means.
-7. **Authorization rules.** `permitAll()`, `authenticated()` and `hasRole()` in a first, small `SecurityFilterChain`.
-8. **Security events.** How to make both phases visible with `AuthenticationSuccessEvent` and `AuthorizationDeniedEvent`.
-9. **Testing an access matrix.** Every endpoint, every kind of caller, one test each, with MockMvc and with a real server.
+### Learning objectives
 
-## 3. Key Concepts
+After this tutorial you will be able to:
 
-Some of these concepts appeared in 01.01. Here they are explained from the point of view of the two questions. Read them in order.
+1. Explain the difference between authentication and authorization, and why authentication always comes first.
+2. Predict whether a refused request gets `401 Unauthorized` or `403 Forbidden`, and explain why.
+3. Explain why a caller without any login still has an identity in Spring Security: the anonymous user.
+4. Give a user a role and write access rules with `permitAll()`, `authenticated()` and `hasRole()`.
+5. Make both decisions visible in the log with security events.
+6. Prove every combination of caller and endpoint with automated tests.
 
-### Authentication
+### Actors
 
-**Authentication** answers *"who are you?"*. The caller presents *credentials* and the server verifies them. The result is either an authenticated identity or a failure. Authentication says nothing about permissions: a successfully authenticated caller may still be allowed to do nothing at all.
+| Actor | Credentials | Role | In the story |
+| --- | --- | --- | --- |
+| Anonymous visitor | none | none | Anyone on the internet, or a script that forgot to send a login. |
+| Alice | `alice` / `alice-password` | `USER` | Customer support: may use the normal back office, not the sales report. |
+| Caller with a wrong password | `alice` / `wrong` | (none: never proven) | A typo, an expired password or somebody guessing. |
+| Bob | arrives in 01.03 | `ADMIN` | The manager. This tutorial has one user only, so nobody can open the report yet. |
 
-### Authorization
+### Endpoints
 
-**Authorization** answers *"what may you do?"*. It takes an identity (possibly anonymous) and a request, and returns *granted* or *denied*. It never looks at passwords. In Spring Security, authorization works only with the `Authentication` object that authentication left behind, mainly its *authorities*.
+| Method | Path | Who may call it | Returns |
+| --- | --- | --- | --- |
+| GET | `/api/public/whoami` | Everybody, even without a login | Who the application thinks you are |
+| GET | `/api/hello` | Anybody who is logged in | A greeting |
+| GET | `/api/user/profile` | Logged in with role `USER` | A profile message |
+| GET | `/api/admin/report` | Logged in with role `ADMIN` | The sales report |
 
-|  | Authentication | Authorization |
+### Expected behaviour, in plain words
+
+- The *whoami* page answers everybody, and tells them who they are: "anonymous" or "alice".
+- Somebody who is not logged in and asks for a protected page is told: **"log in first"** (401).
+- Alice, who is logged in but lacks the manager role, is told on the sales report: **"I know who you are, and no"** (403).
+- A wrong password is rejected everywhere, even on the public page. The application never silently treats it as "no login".
+- Every decision leaves a line in the log.
+
+### Where this tutorial sits
+
+|  | Tutorial | What it adds |
 | --- | --- | --- |
-| Question | Who are you? | What may you do? |
-| Input | credentials (password, token, certificate) | `Authentication` + request (+ resource) |
-| Output | an `Authentication` with principal and authorities | an `AuthorizationDecision`: granted or denied |
-| Spring component | authentication filters, `AuthenticationManager` | `AuthorizationFilter`, `AuthorizationManager` |
-| Failure exception | `AuthenticationException` | `AccessDeniedException` |
-| HTTP status on failure | 401 Unauthorized | 403 Forbidden |
-| Changes when… | you switch login technology | business rules change |
+| Previous | 01.01 Default Security | Spring Boot locks every endpoint; one generated user; only "logged in or not". |
+| **This** | **01.02 Authentication vs Authorization** | **A known user with a role, first access rules, 401 vs 403.** |
+| Next | 01.03 InMemoryUserDetailsManager | Several users defined in code, including Bob the manager. |
 
-### Principal
-
-The **principal** is the identity that authentication established: here `alice`. For an anonymous caller the principal is the string `anonymousUser`.
-
-### Credentials
-
-The secret that proves the identity: here the password `alice-password`. Authorization never sees it; Spring Security erases it from the `Authentication` after a successful login.
-
-### GrantedAuthority
-
-An **authority** is a permission string attached to an `Authentication`, for example `ROLE_USER` or `orders:write`. Authorization rules compare required authorities with granted ones. Spring Security does not interpret the strings; their meaning is yours.
-
-### Role
-
-A **role** is an authority whose name starts with `ROLE_`. The prefix is a convention that lets `hasRole("ADMIN")` be written without it: `hasRole("ADMIN")` checks the authority `ROLE_ADMIN`. Roles usually describe *who someone is* in the organisation (user, admin); finer-grained authorities describe *what they may do*. Tutorial 01.11 and module 05 go deeper.
-
-### Factor authority (Spring Security 7)
-
-Since Spring Security 7, every successful authentication also adds a **factor authority** that records *how* the identity was proven. A password login adds `FACTOR_PASSWORD`; other mechanisms add for example `FACTOR_OTT` or `FACTOR_WEBAUTHN`. Authorization rules can require several factors, which is the basis of the built-in multi-factor support (module 13). In this tutorial you will see `FACTOR_PASSWORD` appear next to `ROLE_USER`.
-
-### Anonymous authentication
-
-A request without credentials is not left with an empty security context. `AnonymousAuthenticationFilter` puts an `AnonymousAuthenticationToken` into it, with the principal `anonymousUser` and the authority `ROLE_ANONYMOUS`. Authorization rules can therefore treat "nobody" like any other caller, and code never has to check for `null`. `permitAll()` lets it through; `authenticated()` does not.
-
-### Authentication entry point
-
-The `AuthenticationEntryPoint` *starts* authentication when a caller needs one. For HTTP Basic it answers `401` with `WWW-Authenticate: Basic realm="Realm"`, which tells the client how to authenticate. For form login it redirects to `/login`. Tutorial 01.12 writes a custom one.
-
-### Access denied handler
-
-The `AccessDeniedHandler` handles a caller who *is* authenticated but not allowed. The default one answers `403 Forbidden`. It does not ask for credentials, because new credentials would not help: the identity is known, it just lacks permission. Tutorial 01.13 writes a custom one.
-
-### 401 Unauthorized and 403 Forbidden
-
-RFC 9110 defines `401` as "the request lacks valid authentication credentials" and requires a `WWW-Authenticate` header telling the client how to authenticate. `403` means "the server understood the request but refuses to fulfil it"; authenticating (again) will not change the answer. The name *Unauthorized* is a historical mistake: 401 is about authentication.
-
-> **Memory hook**
->
-> **401**: "I don't know who you are. Tell me." **403**: "I know exactly who you are. No."
-
-### SecurityFilterChain and authorizeHttpRequests
-
-A `SecurityFilterChain` bean replaces the default chain of Spring Boot. Inside it, `authorizeHttpRequests` lists *request matchers* with a rule each. Rules are evaluated from top to bottom and the **first match wins**. This tutorial uses only the four simplest rules: `permitAll()`, `authenticated()`, `hasRole()` and the catch-all `anyRequest()`. Tutorial 01.06 is dedicated to the chain itself.
-
-### Security events
-
-Spring Security publishes Spring application events at important moments: `AuthenticationSuccessEvent` and subclasses of `AbstractAuthenticationFailureEvent` for authentication, `AuthorizationDeniedEvent` and `AuthorizationGrantedEvent` for authorization. Any bean can listen with `@EventListener`. Authorization events are only published when an `AuthorizationEventPublisher` bean exists.
-
-## 4. Project Overview
-
-The finished project is a Spring Boot 4.2 application on Java 21 with one user, four endpoints with four different access levels, Swagger UI, and a logger that shows each security phase. The table below is the **access matrix**: the heart of this tutorial. Every cell is covered by a test.
-
-| Endpoint | Rule | Anonymous | alice (ROLE_USER) | Wrong password |
-| --- | --- | --- | --- | --- |
-| `GET /api/public/whoami` | `permitAll()` | 200 | 200 | 401 |
-| `GET /api/hello` | `authenticated()` | 401 | 200 | 401 |
-| `GET /api/user/profile` | `hasRole("USER")` | 401 | 200 | 401 |
-| `GET /api/admin/report` | `hasRole("ADMIN")` | 401 | **403** | 401 |
-
-Read the table column by column. The *anonymous* column is decided by authorization (does the rule accept an anonymous caller?). The *wrong password* column is decided by authentication alone, before any rule is looked at. Only the *alice* column shows real authorization decisions about a known user, and it contains the only `403`.
-
-### Architecture diagram
+### The reader's view
 
 ```mermaid
 flowchart TB
-    Client["Client<br/>curl, Postman, browser"] -->|HTTP| Tomcat["Embedded Tomcat"]
-    Tomcat --> FCP["FilterChainProxy"]
-    FCP --> AUTHN["Authentication filters<br/>who are you?"]
-    AUTHN -. "loads alice" .-> UDS["InMemoryUserDetailsManager<br/>from spring.security.user.*"]
-    AUTHN --> AUTHZ["AuthorizationFilter<br/>what may you do?"]
-    AUTHZ -. "rules" .-> CFG["SecurityConfig<br/>authorizeHttpRequests"]
-    AUTHZ -->|granted| DS["DispatcherServlet"]
-    DS --> AC["AccessController"]
-    AUTHN -. "events" .-> LOG["SecurityEventLogger"]
-    AUTHZ -. "events" .-> LOG
-```
-
-*Figure 4.1 - Architecture. Authentication and authorization are two separate stages of the same filter chain.*
-
-### Component diagram
-
-```mermaid
-flowchart TB
-    PROPS["application.properties<br/>spring.security.user.*"]:::ours --> SP["SecurityProperties"]:::boot
-    SP --> UDSAC["UserDetailsService-<br/>AutoConfiguration"]:::boot
-    UDSAC --> IMUDM["InMemoryUserDetailsManager<br/>alice, ROLE_USER"]:::sec
-    SC["SecurityConfig"]:::ours --> SFC["SecurityFilterChain"]:::sec
-    SFC --> AF["AuthorizationFilter"]:::sec
-    SFC --> BAF["BasicAuthenticationFilter"]:::sec
-    BAF --> AM["AuthenticationManager"]:::sec
-    AM --> IMUDM
-    SEC["SecurityEventsConfig"]:::ours --> AEP["SpringAuthorization-<br/>EventPublisher"]:::sec
-    AF --> AEP
-    AEP --> SEL["SecurityEventLogger"]:::ours
-    AM -. "auth events" .-> SEL
-    AF -->|granted| AC["AccessController"]:::ours
-    classDef boot fill:#e3edf2,stroke:#2e6e8e
-    classDef sec fill:#eef3ef,stroke:#5fa035
-    classDef ours fill:#fbeee3,stroke:#d9822b
-```
-
-*Figure 4.2 - Components. Blue: Spring Boot auto-configuration. Green: Spring Security beans. Orange: our code and configuration.*
-
-### Request flow diagram
-
-```mermaid
-flowchart TB
-    R["Incoming request"] --> H{"Authorization header?"}
-    H -- "yes" --> V{"Credentials valid?"}
-    V -- "no" --> F401["401<br/>authentication failed"]
-    V -- "yes" --> AU["Authenticated: alice<br/>ROLE_USER, FACTOR_PASSWORD"]
-    H -- "no" --> AN["Anonymous: anonymousUser<br/>ROLE_ANONYMOUS"]
-    AU --> RULE{"Rule allows<br/>this caller?"}
-    AN --> RULE
-    RULE -- "yes" --> OK["200 from the controller"]
-    RULE -- "no, anonymous" --> A401["401<br/>please authenticate"]
-    RULE -- "no, authenticated" --> A403["403<br/>forbidden"]
-```
-
-*Figure 4.3 - Request flow. Two of the three rejections are 401; only a known caller without permission gets 403.*
-
-### Security flow diagram
-
-```mermaid
-flowchart TB
-    subgraph AUTHN ["Phase 1: authentication"]
-        B["BasicAuthenticationFilter"] --> AN["AnonymousAuthenticationFilter"]
+    subgraph YOU ["What you do"]
+        A["Send a request<br/>with or without a login"]
     end
-    subgraph AUTHZ ["Phase 2: authorization"]
-        E["ExceptionTranslationFilter"] --> A["AuthorizationFilter"]
+    subgraph APP ["What the application asks"]
+        Q1{"Who are you?"}
+        Q2{"What may you do?"}
     end
-    AN --> E
-    A --> C["AccessController"]
-    B -. "bad credentials" .-> EP401["entry point: 401"]
-    A -. "AccessDeniedException" .-> E
-    E -. "anonymous" .-> EP["entry point: 401"]
-    E -. "authenticated" .-> ADH["AccessDeniedHandler: 403"]
+    subgraph SEE ["What you see"]
+        R401["401<br/>log in first"]
+        R403["403<br/>known, but not allowed"]
+        R200["200<br/>the data"]
+    end
+    A --> Q1
+    Q1 -- "wrong password" --> R401
+    Q1 -- "proven, or no login at all" --> Q2
+    Q2 -- "allowed" --> R200
+    Q2 -- "not allowed, no login" --> R401
+    Q2 -- "not allowed, logged in" --> R403
 ```
 
-*Figure 4.4 - Security flow. ExceptionTranslationFilter sits in front of AuthorizationFilter so it can catch its exception and choose between 401 and 403.*
+*Figure 2.1 - Reader perspective. Two questions, three possible answers.*
 
-### Sequence diagram
+Read the diagram from the top. The first question can fail only one way: wrong credentials. The second question has three outcomes, and the difference between the two refusals is simply whether the caller is logged in.
+
+### High-level architecture
 
 ```mermaid
-sequenceDiagram
-    participant C as curl
-    participant B as BasicAuthenticationFilter
-    participant M as AuthenticationManager
-    participant X as ExceptionTranslationFilter
-    participant A as AuthorizationFilter
-    C->>B: GET /api/admin/report, Basic alice
-    B->>M: authenticate(alice, password)
-    M-->>B: authenticated, ROLE_USER
-    Note over B: AuthenticationSuccessEvent
-    B->>X: continue
-    X->>A: continue
-    A->>A: hasRole("ADMIN")? denied
-    Note over A: AuthorizationDeniedEvent
-    A-->>X: throw AccessDeniedException
-    X->>X: anonymous? no
-    X-->>C: 403 Forbidden
+flowchart TB
+    C["Client<br/>curl, Postman, browser, Swagger UI"] -->|"HTTP + optional login"| APP
+    subgraph APP ["Spring Boot application"]
+        G1["Identity check<br/>who are you?"] --> G2["Access check<br/>what may you do?"]
+        G2 -->|allowed| CTRL["REST endpoints<br/>public, hello, profile, report"]
+        G1 -. "user and role" .-> CONF["Configuration<br/>alice, role USER"]
+        G2 -. "rules" .-> RULES["Access rules<br/>per URL"]
+        G1 -. "events" .-> LOG["Security log"]
+        G2 -. "events" .-> LOG
+    end
 ```
 
-*Figure 4.5 - alice is authenticated first and denied second.*
+*Figure 2.2 - High-level architecture. Two checks stand between the client and the endpoints.*
 
-## 5. Folder Structure
+The endpoints themselves contain no security code. Both checks happen before a request reaches them. Chapter 9 shows which Spring Security components play the two boxes.
+
+## 3. See the Final Result First
+
+This is what the finished application does. Start it later in Chapter 5 and run the same commands; for now, just read the answers. Each block shows the request, the status code and the body.
+
+### What succeeds
+
+```bash
+# Anybody may ask "who am I?"
+curl -i http://localhost:8080/api/public/whoami
+HTTP/1.1 200
+{"name":"anonymousUser","authenticated":false,
+ "authorities":["ROLE_ANONYMOUS"],"type":"AnonymousAuthenticationToken"}
+
+# Alice asks the same question
+curl -i -u alice:alice-password http://localhost:8080/api/public/whoami
+HTTP/1.1 200
+{"name":"alice","authenticated":true,
+ "authorities":["FACTOR_PASSWORD","ROLE_USER"],"type":"UsernamePasswordAuthenticationToken"}
+
+# Alice opens her profile: she has the role USER
+curl -i -u alice:alice-password http://localhost:8080/api/user/profile
+HTTP/1.1 200
+{"message":"Your profile: you have the role USER."}
+```
+
+Two surprises are worth noting already. A caller without a login is not "nobody": the application calls it `anonymousUser`. And Alice holds two permissions, her role and a marker that says she logged in with a password. Chapter 7 explains both.
+
+### What is rejected
+
+```bash
+# A stranger asks for the sales report: "log in first"
+curl -i http://localhost:8080/api/admin/report
+HTTP/1.1 401
+WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+
+# Alice asks for the sales report: "I know you, and no"
+curl -i -u alice:alice-password http://localhost:8080/api/admin/report
+HTTP/1.1 403
+{"timestamp":"...","status":403,"error":"Forbidden","path":"/api/admin/report"}
+
+# Wrong password, even on the PUBLIC page
+curl -i -u alice:wrong http://localhost:8080/api/public/whoami
+HTTP/1.1 401
+WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+```
+
+Look at the headers. Both 401 answers carry `WWW-Authenticate`: the server tells the client *how* to log in. The 403 has no such header, because logging in again would not change anything.
+
+### What the log says
 
 ```text
-tutorial-01-02-AuthenticationVsAuthorization/
-├── README.md                       this guide in Markdown (same chapters)
-├── pom.xml                         same dependencies as 01.01
-├── mvnw, mvnw.cmd, .mvn/           Maven wrapper
-├── Dockerfile                      runtime image for the packaged jar
-├── docker-compose.yml              runs the image on port 8080
-├── postman/
-│   ├── collection.json             9 requests: the access matrix
-│   └── environment.json            baseUrl, alice, alice-password
-├── docs/
-│   ├── architecture.md             the two phases and the rule table
-│   ├── request-flow.md             sequence diagrams for 401 and 403
-│   ├── annotations.md              every annotation and property
-│   └── interview-questions.md      questions with answers
-├── database/schema/README.md       no database in this step
-├── pdf/tutorial-01-02-guide.pdf    this guide
-└── src/
-    ├── main/java/com/snncoding/security/authnvsauthz/
-    │   ├── AuthenticationVsAuthorizationApplication.java
-    │   ├── config/
-    │   │   ├── SecurityConfig.java          authorization rules
-    │   │   └── OpenApiConfig.java
-    │   ├── events/
-    │   │   ├── SecurityEventsConfig.java    publishes authorization events
-    │   │   └── SecurityEventLogger.java     logs both phases
-    │   └── web/
-    │       ├── AccessController.java        four access levels
-    │       └── dto/
-    │           ├── CallerResponse.java
-    │           └── MessageResponse.java
-    ├── main/resources/
-    │   └── application.properties           the user alice
-    └── test/java/com/snncoding/security/authnvsauthz/
-        ├── BasicAuth.java                   builds the Basic header
-        ├── AuthenticationVsAuthorizationApplicationTests.java
-        └── web/
-            ├── AccessMatrixTests.java
-            ├── SecurityEventsTests.java
-            └── RealServerStatusCodeTests.java
+AUTHENTICATION failure: user=alice reason=BadCredentialsException
+AUTHORIZATION denied: user=anonymousUser target=GET /api/admin/report
+AUTHENTICATION success: user=alice authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, ...]]
+AUTHORIZATION denied: user=alice target=GET /api/admin/report
 ```
 
-| Folder / package | Purpose |
-| --- | --- |
-| `authnvsauthz` (root) | The application class. *authn* and *authz* are the common abbreviations for authentication and authorization. |
-| `config` | Configuration: the authorization rules (`SecurityConfig`) and the Swagger description. |
-| `events` | Everything about observing security decisions. Kept apart because it is optional: delete the package and the access rules still work. |
-| `web`, `web/dto` | The REST controller and its JSON records. No security code in here. |
-| `src/main/resources` | `application.properties`: the user, its password and its role. |
-| `src/test/java` | Three kinds of tests: bean checks, the access matrix with MockMvc, and a real HTTP server. |
+Each line belongs to one of the two questions. Alice's request to the report produces two lines: first she is recognised, then she is refused. The wrong password produces only one line: the second question is never asked.
 
-> **What changed compared to 01.01**
+### In a browser
+
+A browser gets a friendlier version of the same answers. Without a login, opening `/api/admin/report` redirects to a login page (`302` to `/login`) instead of a bare 401. After signing in as Alice, the browser shows an error page with status 403.
+
+> *Screenshot placeholder: the 403 error page after logging in as alice in the browser*
+
+### The whole picture
+
+| Endpoint | No login | Alice | Wrong password |
+| --- | --- | --- | --- |
+| `/api/public/whoami` | 200 | 200 | 401 |
+| `/api/hello` | 401 | 200 | 401 |
+| `/api/user/profile` | 401 | 200 | 401 |
+| `/api/admin/report` | 401 | **403** | 401 |
+
+This table is the target of the whole tutorial. There is exactly one 403 in it. By the end of Chapter 6 you will be able to explain every cell.
+
+> **Checkpoint #1**
 >
-> New: a fixed user in `application.properties`, `SecurityConfig` with authorization rules, the `events` package. Gone: the generated password and the `POST /api/echo` endpoint (CSRF is not the topic of this step). The `pom.xml` has exactly the same dependencies.
+> **Question.** A stranger and Alice are both refused the sales report. Why does the stranger get 401 and Alice 403, when neither of them has the manager role?
+>
+> **Answer.** Because the right next step is different. The stranger might be Bob who forgot to send his login, so the application says "log in first". Alice is already known, and logging in again would not give her a role she does not have, so the application says "no".
 
-## 6. Step-by-Step Implementation
+## Part 2 · Build
 
-We build the project in nine small steps. Steps 1 to 4 write the code, steps 5 and 6 observe the two phases from the outside, step 7 makes them visible from the inside, and steps 8 and 9 add documentation and tests.
+Build the application in nine small steps, see progress after each one, and check every cell of the behaviour matrix.
 
-### Step 1 · Create the project
+## 4. Project Setup
 
-**Goal**
+### Technology stack
 
-A Spring Boot 4.2 project with web, security and Swagger, like the end state of 01.01.
+| Technology | Version | Role in this tutorial |
+| --- | --- | --- |
+| Java | 21 | Language and runtime (records for the JSON responses). |
+| Spring Boot | 4.2.0 | Auto-configuration, embedded Tomcat, the default user. |
+| Spring Security | 7.2.0 | Both checks: identity and access. |
+| springdoc-openapi | 3.2.1 | Swagger UI. |
+| Maven wrapper | 3.9 | Build without a global Maven install. |
 
-**Expected outcome**
+Nothing new compared to 01.01. This tutorial is about *using* what the security starter already brings.
 
-`./mvnw spring-boot:run` starts and every endpoint is protected by the default security.
-
-**Files created**
-
-`pom.xml`, Maven wrapper, `AuthenticationVsAuthorizationApplication.java`, `application.properties`.
-
-**Code changes**
-
-Generate the project at [start.spring.io](https://start.spring.io): Maven, Java 21, Spring Boot 4.2.0, group `com.snncoding.security`, artifact `tutorial-01-02-authentication-vs-authorization`, package `com.snncoding.security.authnvsauthz`, dependencies *Spring Web* and *Spring Security*. Add springdoc. The dependency list is identical to 01.01:
+### Dependencies
 
 ```xml
 <dependencies>
@@ -383,29 +330,18 @@ Generate the project at [start.spring.io](https://start.spring.io): Maven, Java 
 </dependencies>
 ```
 
-**Why it is needed**
+| Dependency | What it adds | Why we need it |
+| --- | --- | --- |
+| `spring-boot-starter-webmvc` | Spring MVC, Jackson, embedded Tomcat | The REST endpoints. |
+| `spring-boot-starter-security` | Spring Security core, config and web | Identity check, access rules, events. Everything this tutorial teaches lives here. |
+| `springdoc-openapi-starter-webmvc-ui` | OpenAPI document and Swagger UI | Try the endpoints in the browser and document 401 and 403. |
+| `spring-boot-starter-webmvc-test` | JUnit 5, AssertJ, MockMvc, Spring test support | Tests for every cell of the behaviour matrix. |
 
-Nothing new has to be added to the build to separate authentication from authorization: both live in `spring-security-core`, `-config` and `-web`, which the starter already brings. This tutorial is about using what is already there.
+> **Not yet: spring-security-test**
+>
+> The series adds `spring-security-test` in 01.14. Until then the tests build the login header by hand, so you can see exactly what a client sends.
 
-**Common mistakes**
-
-- Adding `spring-security-test` now. This series introduces it in 01.14; until then the tests build the `Authorization` header by hand so you can see what is sent.
-
-### Step 2 · Give the user a name, a password and a role
-
-**Goal**
-
-Replace the generated `user` with a known user that carries a role.
-
-**Expected outcome**
-
-No "generated security password" in the log. You can log in as `alice` / `alice-password`, and alice holds the authority `ROLE_USER`.
-
-**Files changed**
-
-`application.properties`
-
-**Code changes**
+### Configuration
 
 ```properties
 spring.application.name=tutorial-01-02-authentication-vs-authorization
@@ -413,7 +349,7 @@ spring.application.name=tutorial-01-02-authentication-vs-authorization
 # AUTHENTICATION: who are you?
 spring.security.user.name=alice
 spring.security.user.password=alice-password
-# Becomes the authority ROLE_USER. Alice does NOT have ROLE_ADMIN.
+# AUTHORIZATION data: becomes ROLE_USER. Alice does NOT have ROLE_ADMIN.
 spring.security.user.roles=USER
 
 springdoc.swagger-ui.path=/swagger-ui.html
@@ -421,29 +357,136 @@ springdoc.api-docs.path=/v3/api-docs
 logging.level.com.snncoding.security.authnvsauthz.events=INFO
 ```
 
-**Why it is needed**
+### Folder structure
 
-To see authorization at work we need a user whose permissions we know. `spring.security.user.*` is the smallest possible change: Spring Boot still builds the `InMemoryUserDetailsManager` of 01.01, it just uses our values instead of `user` and a random UUID. Each role in `spring.security.user.roles` becomes an authority with the prefix `ROLE_`. The password has no `{id}` prefix, so Spring Boot stores it as `{noop}alice-password`.
+```text
+tutorial-01-02-AuthenticationVsAuthorization/
+├── pom.xml                         same dependencies as 01.01
+├── Dockerfile, .dockerignore       jar-only image                 (changed)
+├── docker-compose.yml              sets alice's password          (changed)
+├── postman/                        9 requests: the matrix          (changed)
+├── docs/                           architecture, flow, questions   (changed)
+├── pdf/tutorial-01-02-guide.pdf    this guide
+└── src/
+    ├── main/java/com/snncoding/security/authnvsauthz/
+    │   ├── AuthenticationVsAuthorizationApplication.java
+    │   ├── config/
+    │   │   ├── SecurityConfig.java          access rules           (new)
+    │   │   └── OpenApiConfig.java
+    │   ├── events/                                                 (new)
+    │   │   ├── SecurityEventsConfig.java    switches on access events
+    │   │   └── SecurityEventLogger.java     one log line per decision
+    │   └── web/
+    │       ├── AccessController.java        four access levels     (new)
+    │       └── dto/CallerResponse.java, MessageResponse.java
+    ├── main/resources/application.properties   alice and her role  (changed)
+    └── test/java/.../authnvsauthz/
+        ├── BasicAuth.java                   builds the login header (new)
+        ├── AuthenticationVsAuthorizationApplicationTests.java
+        └── web/AccessMatrixTests.java, SecurityEventsTests.java,
+                RealServerStatusCodeTests.java                      (new)
+```
 
-Notice which line belongs to which question. Name and password are *authentication* data: they prove who you are. The role is *authorization* data: it is carried along so that later rules can decide what you may do.
+| Folder / package | Purpose |
+| --- | --- |
+| `authnvsauthz` | The root package. *authn* and *authz* are the usual short forms of authentication and authorization. |
+| `config` | The access rules and the Swagger description. |
+| `events` | Observing decisions. Optional: delete the package and the rules still work. |
+| `web`, `web/dto` | The REST controller and its JSON records. No security code. |
+| `src/test/java` | Stored-user checks, the matrix with MockMvc, the matrix with a real server, event order. |
 
-**Common mistakes**
+> **Compared with 01.01**
+>
+> New: a fixed user with a role, our own access rules, the `events` package. Removed: the generated password and the `POST /api/echo` endpoint (CSRF is not this tutorial's topic; it returns in module 15).
 
-- Writing `spring.security.user.roles=ROLE_USER`. Spring adds the prefix itself and rejects a role that already starts with `ROLE_` at startup.
-- Expecting several users from these properties. They describe exactly one user; several users are defined in code in 01.03.
-- Committing real passwords in `application.properties`. Fine for a tutorial user, never for a real one (module 30).
+## 5. Step-by-Step Implementation
+
+Nine steps. Steps 1 to 4 write the code, steps 5 and 6 watch the two questions fail in different ways, step 7 makes them visible from the inside, steps 8 and 9 add documentation and tests. The application runs after every step.
+
+### Step 1 · Create the project
+
+- **Goal:** A running Spring Boot 4.2 project with web, security and Swagger.
+- **Why it matters:** We start from the secure-by-default state of 01.01 and change it one piece at a time.
+- **Files created:** `pom.xml`, Maven wrapper, `AuthenticationVsAuthorizationApplication.java`, `application.properties`
+- **Files changed:** none
+
+#### Code
+
+Generate the project at [start.spring.io](https://start.spring.io): Maven, Java 21, Spring Boot 4.2.0, group `com.snncoding.security`, artifact `tutorial-01-02-authentication-vs-authorization`, package `com.snncoding.security.authnvsauthz`, dependencies *Spring Web* and *Spring Security*. Add springdoc as shown in Chapter 4.
+
+```java
+@SpringBootApplication
+public class AuthenticationVsAuthorizationApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(AuthenticationVsAuthorizationApplication.class, args);
+    }
+}
+```
+
+#### Explanation
+
+With the security starter on the class path, Spring Boot locks every endpoint and creates one user called `user` with a random password, exactly as in 01.01.
+
+#### Expected result
+
+The application starts on port 8080 and prints `Using generated security password: ...`.
+
+#### Verification
+
+```bash
+./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
+curl -i http://localhost:8080/anything      # 401
+```
+
+#### Common mistakes
+
+- Adding `spring-security-test` now: it is not needed until 01.14.
+- Choosing Spring Boot 3.x: the series uses Spring Security 7, which needs Boot 4.
+
+### Step 2 · Give the user a name, a password and a role
+
+- **Goal:** Replace the generated user with Alice, who carries the role `USER`.
+- **Why it matters:** Access rules need a user whose permissions we know.
+- **Files created:** none
+- **Files changed:** `application.properties`
+
+#### Code
+
+```properties
+spring.security.user.name=alice
+spring.security.user.password=alice-password
+spring.security.user.roles=USER
+```
+
+#### Explanation
+
+Spring Boot still builds the same in-memory user as in 01.01; it now uses our values instead of `user` and a random password. Look at which line answers which question: name and password are *authentication* data, they prove who Alice is. The role is *authorization* data, carried along so that rules can later decide what she may do. Each role becomes a permission with the prefix `ROLE_`: Alice holds `ROLE_USER`.
+
+#### Expected result
+
+No generated password in the log. Alice can log in.
+
+#### Verification
+
+```bash
+curl -i -u alice:alice-password http://localhost:8080/v3/api-docs   # 200: alice is logged in
+curl -i -u user:whatever        http://localhost:8080/v3/api-docs   # 401: "user" is gone
+```
+
+#### Common mistakes
+
+- Writing `roles=ROLE_USER`. Spring adds the prefix itself and refuses to start with a role that already has it.
+- Expecting several users from these properties. They describe exactly one; 01.03 defines more in code.
+- Committing a real password. Fine for a tutorial user, never for a real one (module 30).
 
 ### Step 3 · Write endpoints with different access levels
 
-**Goal**
+- **Goal:** One endpoint for each kind of access: everybody, logged in, role USER, role ADMIN.
+- **Why it matters:** Each endpoint will get a different rule in step 4, so we can observe every outcome.
+- **Files created:** `web/AccessController.java`, `web/dto/CallerResponse.java`, `web/dto/MessageResponse.java`
+- **Files changed:** none
 
-One endpoint per kind of authorization rule.
-
-**Files created**
-
-`web/AccessController.java`, `web/dto/CallerResponse.java`, `web/dto/MessageResponse.java`.
-
-**Code changes**
+#### Code
 
 ```java
 @RestController
@@ -483,31 +526,43 @@ public record CallerResponse(String name, boolean authenticated,
 public record MessageResponse(String message) { }
 ```
 
-**Why it is needed**
+#### Explanation
 
-Each URL will get a different rule in step 4. The paths are grouped by audience (`/public`, `/user`, `/admin`), so one matcher per group is enough.
-
-`whoAmI()` is a window into authentication: it returns exactly what Spring Security knows about the caller. It reads the `SecurityContextHolder` directly, which is a first look at a topic covered fully in 01.09 and 01.10. Note the check for `AnonymousAuthenticationToken`: an anonymous token returns `true` from `isAuthenticated()`, a classic trap.
+The paths are grouped by audience (`/public`, `/user`, `/admin`), so one rule per group is enough. `whoAmI()` is our window into the first question: it returns exactly what Spring Security knows about the caller. It checks for the anonymous type explicitly, because an anonymous caller also reports itself as "authenticated" (Chapter 7 explains this trap).
 
 > **No security in the controller**
 >
-> The controller contains no `if (isAdmin)`. All decisions are made before the request reaches it. Mixing checks into controllers is how endpoints get forgotten.
+> There is no `if (isAdmin)` anywhere. Every decision is taken before a request reaches the controller. Security checks spread over controllers are how one endpoint gets forgotten.
 
-**Common mistakes**
+#### Expected result
 
-- Using `authentication.isAuthenticated()` alone to detect a real login. It is `true` for anonymous callers as well. Use `AuthenticationTrustResolver` or check the token type.
+Alice can call all four endpoints, including the report: we have not written any rule yet.
 
-### Step 4 · Write the authorization rules
+#### Verification
 
-**Goal**
+```bash
+curl -u alice:alice-password http://localhost:8080/api/admin/report
+{"message":"Admin report: 42 new orders today."}      # the bug from Chapter 1
+```
 
-Tell Spring Security which caller may reach which URL.
+#### Common mistakes
 
-**Files created**
+- Using `isAuthenticated()` alone to detect a real login. It is `true` for the anonymous caller too.
 
-`config/SecurityConfig.java`
+> **Checkpoint #2**
+>
+> **Question.** After step 3, Alice can read the admin report. She has a valid login and the role USER. Which of the two questions has the application asked, and which has it skipped?
+>
+> **Answer.** It asked "who are you?" (Alice proved her identity) and skipped "what may you do?". The only rule is still 01.01's "any logged-in caller", which is exactly the problem of the story.
 
-**Code changes**
+### Step 4 · Write the access rules
+
+- **Goal:** Tell Spring Security which caller may reach which URL.
+- **Why it matters:** This is the second question. Without it, "logged in" means "allowed everywhere".
+- **Files created:** `config/SecurityConfig.java`
+- **Files changed:** none
+
+#### Code
 
 ```java
 @Configuration
@@ -529,115 +584,141 @@ public class SecurityConfig {
 }
 ```
 
-**Why it is needed**
-
-The default chain of 01.01 has only one rule, `anyRequest().authenticated()`, so it can never produce a 403 for a logged-in user. Declaring our own `SecurityFilterChain` bean makes Spring Boot back off and use ours instead.
+#### Explanation
 
 | Line | Meaning |
 | --- | --- |
-| `authorizeHttpRequests(...)` | Configures the `AuthorizationFilter`: phase 2, authorization. |
-| `requestMatchers("/error").permitAll()` | Error pages are reachable by everyone. Without it a 403 is forwarded to a protected `/error` and shows up as 401 (you saw this in 01.01). |
-| `requestMatchers("/api/public/**").permitAll()` | Anyone, including anonymous callers. |
-| `hasRole("ADMIN")` | Requires the authority `ROLE_ADMIN`. alice does not have it. |
-| `hasRole("USER")` | Requires `ROLE_USER`. alice has it. |
-| `anyRequest().authenticated()` | Everything else, including `/api/hello` and Swagger: any non-anonymous caller. |
-| `httpBasic(...)`, `formLogin(...)` | Phase 1, authentication: the same two mechanisms Spring Boot enabled by default. Without them nobody could log in at all. |
+| `authorizeHttpRequests(...)` | The list of access rules: the second question. |
+| `requestMatchers("/error").permitAll()` | Error pages are open, so a real 403 is shown as 403 (step 6 explains why). |
+| `"/api/public/**"` → `permitAll()` | Everybody, with or without a login. |
+| `"/api/admin/**"` → `hasRole("ADMIN")` | Needs `ROLE_ADMIN`. Alice does not have it. |
+| `"/api/user/**"` → `hasRole("USER")` | Needs `ROLE_USER`. Alice has it. |
+| `anyRequest().authenticated()` | Everything else, including `/api/hello` and Swagger: any real login. |
+| `httpBasic(...)`, `formLogin(...)` | How callers log in: the first question. A custom configuration has only what you switch on. |
 
-The rules are checked from top to bottom and the first matching one decides. That is why the specific rules come first and `anyRequest()` comes last; Spring Security refuses to start if anything follows `anyRequest()`.
+The rules are read from top to bottom and the **first match wins**. Specific paths first, `anyRequest()` last. Declaring this bean replaces Spring Boot's default configuration from 01.01.
 
 > **A first look only**
 >
-> `SecurityFilterChain`, `HttpSecurity` and request matchers are the topic of tutorial 01.06. Here we use the smallest possible chain so that authorization has something to decide.
+> `SecurityFilterChain` and `HttpSecurity` get a whole tutorial in 01.06. Here we use the smallest configuration that lets the second question say "no".
 
-**Common mistakes**
+#### Expected result
 
-- Putting `anyRequest().authenticated()` first. Spring Security fails at startup, because no rule after it could ever match.
-- Writing `hasRole("ROLE_ADMIN")`. `hasRole` adds the prefix itself; use `hasAuthority("ROLE_ADMIN")` if you want to spell it out.
-- Forgetting `httpBasic()` and `formLogin()`. A custom chain only has what you configure; without a login mechanism every protected request is 403 or 401 forever.
+Alice can no longer read the report. The bug from Chapter 1 is fixed.
 
-### Step 5 · Observe authentication: 401
-
-**Goal**
-
-See the three ways to end up at 401.
+#### Verification
 
 ```bash
-# 1. Anonymous on the public endpoint: allowed, and look who you are
-curl -i http://localhost:8080/api/public/whoami
-HTTP/1.1 200
-{"name":"anonymousUser","authenticated":false,
- "authorities":["ROLE_ANONYMOUS"],"type":"AnonymousAuthenticationToken"}
-
-# 2. alice on the same endpoint
-curl -i -u alice:alice-password http://localhost:8080/api/public/whoami
-HTTP/1.1 200
-{"name":"alice","authenticated":true,
- "authorities":["FACTOR_PASSWORD","ROLE_USER"],"type":"UsernamePasswordAuthenticationToken"}
-
-# 3. Wrong password, even on the PUBLIC endpoint
-curl -i -u alice:wrong http://localhost:8080/api/public/whoami
-HTTP/1.1 401
-WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
-
-# 4. Anonymous on the admin endpoint: 401, not 403
-curl -i http://localhost:8080/api/admin/report
-HTTP/1.1 401
-WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+curl -i -u alice:alice-password http://localhost:8080/api/admin/report    # 403
+curl -i -u alice:alice-password http://localhost:8080/api/user/profile    # 200
 ```
 
-**Step-by-step explanation**
+#### Common mistakes
 
-1. **Request 1.** No header, so `BasicAuthenticationFilter` does nothing. `AnonymousAuthenticationFilter` sets `anonymousUser` with `ROLE_ANONYMOUS`. `permitAll()` accepts it.
-2. **Request 2.** The same endpoint now shows alice, her role from step 2, and `FACTOR_PASSWORD`, which Spring Security 7 adds to record that she proved her identity with a password.
-3. **Request 3.** `BasicAuthenticationFilter` tries to authenticate and fails. It calls the entry point itself and stops the chain. `AuthorizationFilter` never runs, so `permitAll()` never gets a say. Wrong credentials are always an error, never a silent fallback to anonymous.
-4. **Request 4.** The caller is anonymous and `hasRole("ADMIN")` denies. The denial is the same as alice's in step 6, but `ExceptionTranslationFilter` sees an anonymous caller and responds with "please authenticate" (401 and `WWW-Authenticate`) instead of "forbidden".
+- Putting `anyRequest()` first: Spring refuses to start, because no rule after it could ever match.
+- Writing `hasRole("ROLE_ADMIN")`: `hasRole` adds the prefix itself. Use `hasAuthority("ROLE_ADMIN")` to spell it out.
+- Forgetting `httpBasic()` and `formLogin()`: nobody can log in any more.
 
-> **Why 401 for an anonymous caller is correct**
->
-> A 403 would tell the client: "logging in will not help". That may be false: an admin who forgot to send credentials would be allowed after logging in. 401 invites the client to authenticate and try again.
+### Step 5 · Observe "who are you?" failing: 401
 
-### Step 6 · Observe authorization: 403
+- **Goal:** See the three different ways to end up with 401.
+- **Why it matters:** Knowing why a 401 happened is the first step of every login support ticket.
+- **Files created:** none
+- **Files changed:** none: observation only
 
-**Goal**
-
-See a known user being refused.
+#### Code
 
 ```bash
-# alice may see her profile (ROLE_USER)
+# A. Anonymous on the public page: allowed
+curl -i http://localhost:8080/api/public/whoami                     # 200, anonymousUser
+
+# B. Wrong password, even on the PUBLIC page
+curl -i -u alice:wrong http://localhost:8080/api/public/whoami      # 401
+
+# C. Anonymous on a page that needs a login
+curl -i http://localhost:8080/api/hello                             # 401
+
+# D. Anonymous on the admin page: 401, not 403
+curl -i http://localhost:8080/api/admin/report                      # 401
+```
+
+#### Explanation
+
+1. **A.** No login at all is not an error. The caller becomes the anonymous user, and the public rule accepts it.
+2. **B.** A login that fails is an error, everywhere. The first question fails and the request ends there; the public rule is never consulted. If a wrong password quietly fell back to "anonymous", a client with an expired password would never notice.
+3. **C and D.** The anonymous caller reaches the rules, and the rules say no. Because the caller is not logged in, the answer is "log in first", whatever the reason for the refusal.
+
+Chapter 9 shows the exact place in Spring Security where B stops and where C and D are turned into 401.
+
+#### Expected result
+
+Every 401 carries `WWW-Authenticate: Basic realm="Realm"`.
+
+#### Verification
+
+Run the four commands; compare with the table at the end of Chapter 3.
+
+#### Common mistakes
+
+- Expecting a wrong password to be ignored on public pages.
+- Expecting 403 for an anonymous caller on an admin page. A 403 would say "logging in will not help", which may be false: Bob would be allowed after logging in.
+
+### Step 6 · Observe "what may you do?" failing: 403
+
+- **Goal:** See a known user being refused.
+- **Why it matters:** This is the case the story was about: a valid login, the wrong permission.
+- **Files created:** none
+- **Files changed:** none: observation only
+
+#### Code
+
+```bash
 curl -i -u alice:alice-password http://localhost:8080/api/user/profile
 HTTP/1.1 200
 {"message":"Your profile: you have the role USER."}
 
-# alice may not see the admin report (no ROLE_ADMIN)
 curl -i -u alice:alice-password http://localhost:8080/api/admin/report
 HTTP/1.1 403
 {"timestamp":"...","status":403,"error":"Forbidden","path":"/api/admin/report"}
 ```
 
-**Step-by-step explanation**
+#### Explanation
 
-1. `BasicAuthenticationFilter` authenticates alice. Phase 1 succeeds.
-2. `AuthorizationFilter` evaluates the first matching rule, `hasRole("ADMIN")`, against alice's authorities `[ROLE_USER, FACTOR_PASSWORD]`: denied. It throws `AccessDeniedException`.
-3. `ExceptionTranslationFilter` catches it, sees an authenticated (non-anonymous) caller and calls the `AccessDeniedHandler`: `403`, and no `WWW-Authenticate` header, because other credentials would not change anything.
-4. Tomcat forwards the 403 to `/error`. Because `/error` is permitted, Spring Boot renders its JSON error body and the client sees the honest 403.
+1. The first question succeeds: Alice is Alice.
+2. The second question looks for the first matching rule, `hasRole("ADMIN")`, and compares it with Alice's permissions `[ROLE_USER, FACTOR_PASSWORD]`: no match.
+3. Alice is logged in, so the answer is "forbidden": 403, without `WWW-Authenticate`.
+4. The server turns the 403 into Spring Boot's JSON error body by forwarding it to `/error`. That page is open (step 4), so the client sees an honest 403.
 
-> **Try it without the /error rule**
+> **Why /error is permitted**
 >
-> Remove `requestMatchers("/error").permitAll()` and call the admin report as alice again. With HTTP Basic you still get 403, because the authentication is kept in a request attribute for the error dispatch. With other set-ups (for example a CSRF rejection before authentication, as in 01.01) the error dispatch is anonymous and the 403 turns into a 401. Permitting `/error` removes the whole class of confusion.
+> If `/error` were protected, an error page rendered for a caller who is not logged in at that moment would itself be refused, and the real status would be replaced by a 401. With HTTP Basic, Alice's 403 happens to survive, but other failures (for example a rejected `POST`) turn into a misleading 401. Exercise 6 lets you see it.
 
-A browser behaves the same way, it just starts differently: `curl -H "Accept: text/html" .../api/admin/report` without credentials gets `302` to `/login` (form login's entry point) instead of 401. After logging in as alice the browser shows the 403 error page.
+#### Expected result
 
-### Step 7 · Make both phases visible with events
+200 on the profile, 403 on the report.
 
-**Goal**
+#### Verification
 
-One log line per phase, so the order becomes visible.
+In a browser: without a login, `/api/admin/report` redirects to `/login`. After signing in as Alice, the same address shows a 403 error page.
 
-**Files created**
+#### Common mistakes
 
-`events/SecurityEventsConfig.java`, `events/SecurityEventLogger.java`.
+- Treating 403 as a login problem and asking the user to log in again. It will never help.
 
-**Code changes**
+> **Checkpoint #3**
+>
+> **Question.** Alice sends a *wrong* password to the admin report. Does she get 401 or 403?
+>
+> **Answer.** 401. The first question fails, so the second one is never asked. That the report would have refused her anyway does not matter: the application never learns who she is.
+
+### Step 7 · Make both questions visible in the log
+
+- **Goal:** One log line per decision, so the order of the two questions becomes visible.
+- **Why it matters:** Support and audits need to know who logged in and who was refused what.
+- **Files created:** `events/SecurityEventsConfig.java`, `events/SecurityEventLogger.java`
+- **Files changed:** none
+
+#### Code
 
 ```java
 @Configuration
@@ -651,6 +732,8 @@ public class SecurityEventsConfig {
 
 @Component
 public class SecurityEventLogger {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityEventLogger.class);
 
     @EventListener
     public void onAuthenticationSuccess(AuthenticationSuccessEvent event) {
@@ -676,35 +759,36 @@ public class SecurityEventLogger {
 }
 ```
 
-**Expected outcome**
+#### Explanation
+
+Spring Security announces its decisions as Spring application events; any bean can listen with `@EventListener`. Login events are switched on by Spring Boot. Access events are not: they appear only after we register the publisher bean in `SecurityEventsConfig`. By default it announces refusals only, because "allowed" happens on nearly every request.
+
+#### Expected result
 
 ```text
 AUTHENTICATION failure: user=alice reason=BadCredentialsException
 AUTHORIZATION denied: user=anonymousUser target=GET /api/admin/report
-AUTHENTICATION success: user=alice authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, ...]]
+AUTHENTICATION success: user=alice authorities=[ROLE_USER, FactorGrantedAuthority [...]]
 AUTHORIZATION denied: user=alice target=GET /api/admin/report
 ```
 
-**Why it is needed**
+#### Verification
 
-The log proves the order of the phases: alice's request produces a success line from authentication *and then* a denied line from authorization. A wrong password produces only a failure line: authorization was never reached. An anonymous call produces only a denied line: there was no authentication attempt at all.
+Repeat the requests of steps 5 and 6 and watch the console. Alice on the report: success, *then* denied. Wrong password: only a failure. Anonymous: only a denied line.
 
-Authentication events work out of the box because Spring Boot registers a `DefaultAuthenticationEventPublisher`. Authorization events do not: `AuthorizationFilter` publishes nothing until an `AuthorizationEventPublisher` bean exists. `SpringAuthorizationEventPublisher` publishes denials only; granted decisions are far too frequent to publish by default.
+#### Common mistakes
 
-**Common mistakes**
-
-- Calling `event.getAuthentication().get()` outside the request. In `AuthorizationDeniedEvent` it is a lazy `Supplier` that reads the security context of the current thread; after the request it is empty.
-- Logging the credentials. Never log `getCredentials()` or the `Authorization` header.
+- Reading `event.getAuthentication().get()` outside the request. It is evaluated lazily and is empty once the request is over.
+- Logging the password or the `Authorization` header. Never.
 
 ### Step 8 · Document the API with Swagger
 
-**Goal**
+- **Goal:** Swagger UI can log in as Alice and documents 401 and 403 for each endpoint.
+- **Why it matters:** API consumers must know which failure means "fix your login" and which means "ask for a permission".
+- **Files created:** `config/OpenApiConfig.java`
+- **Files changed:** `AccessController.java` (documentation annotations)
 
-Swagger UI can log in as alice and documents 401 and 403 per endpoint.
-
-**Files created**
-
-`config/OpenApiConfig.java`; `@Tag`, `@Operation` and `@ApiResponse` on `AccessController`.
+#### Code
 
 ```java
 @GetMapping("/admin/report")
@@ -716,107 +800,319 @@ Swagger UI can log in as alice and documents 401 and 403 per endpoint.
 public MessageResponse adminReport() { ... }
 ```
 
-**Why it is needed**
+#### Explanation
 
-API consumers need to know which failures to expect. Documenting 401 and 403 separately tells them which one means "fix your credentials" and which one means "ask for a permission".
+`OpenApiConfig` declares an HTTP Basic scheme, exactly as in 01.01, so Swagger UI shows an **Authorize** button. The annotations only document; they protect nothing.
 
-### Step 9 · Prove the access matrix with tests
+#### Expected result
 
-**Goal**
+Swagger UI lists four endpoints, each with its possible status codes.
 
-Every cell of the access matrix from chapter 4 is a test.
+#### Verification
 
-**Files created**
+Open `http://localhost:8080/swagger-ui.html`, log in as Alice, execute the admin report: 403. Chapter 10 has the details.
 
-`BasicAuth.java`, `AuthenticationVsAuthorizationApplicationTests.java`, `web/AccessMatrixTests.java`, `web/SecurityEventsTests.java`, `web/RealServerStatusCodeTests.java`.
+#### Common mistakes
+
+- Documenting 401 and 403 with the same text.
+
+### Step 9 · Prove the behaviour with tests
+
+- **Goal:** Every cell of the matrix becomes an automated test.
+- **Why it matters:** A missing or misordered rule is invisible until a test calls the endpoint as the wrong user.
+- **Files created:** `BasicAuth.java`, `AccessMatrixTests.java`, `SecurityEventsTests.java`, `RealServerStatusCodeTests.java`
+- **Files changed:** `AuthenticationVsAuthorizationApplicationTests.java`
+
+#### Code
+
+```java
+@Test
+void aliceWithoutRoleAdminOnAdminEndpointGets403() throws Exception {
+    mockMvc.perform(get("/api/admin/report").header(HttpHeaders.AUTHORIZATION, alice()))
+            .andExpect(status().isForbidden())
+            .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
+}
+```
+
+#### Explanation
+
+Each test sends one kind of caller to one endpoint and checks the status and the headers. Chapter 13 explains all 20 tests and maps them to the rows of Chapter 6.
+
+#### Expected result
 
 ```bash
 ./mvnw test
-
-Tests run: 3,  Failures: 0 -- in AuthenticationVsAuthorizationApplicationTests
-Tests run: 11, Failures: 0 -- in AccessMatrixTests
-Tests run: 3,  Failures: 0 -- in RealServerStatusCodeTests
-Tests run: 3,  Failures: 0 -- in SecurityEventsTests
+Tests run: 20, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
 ```
 
-Chapter 13 explains each test.
+#### Verification
 
-## 7. Source Code Deep Dive
+Change `hasRole("ADMIN")` to `authenticated()` and run the tests again: the 403 test fails. Undo the change.
 
-### SecurityConfig.java
+#### Common mistakes
 
-**Purpose.** Defines the authorization rules and the authentication mechanisms of the application.
+- Testing only the happy path. The important tests are the refusals.
+- Hard-coding port 8080 in tests that start a real server.
 
-**Responsibilities.**
+## 6. Verify the Behaviour
 
-- Declares one `SecurityFilterChain` bean, which replaces Spring Boot's default chain.
-- Maps URL patterns to authorization rules (`permitAll`, `hasRole`, `authenticated`).
-- Enables HTTP Basic and form login, so callers can authenticate.
+This tutorial is both an *authentication* and an *authorization* topic, so the matrix has one row per kind of caller (anonymous, valid login, wrong password, unknown user) on each access level. Run every request yourself; each row is also an automated test (Chapter 13).
 
-**Lifecycle.** `securityFilterChain(HttpSecurity)` runs once at startup. Spring injects a fresh, prototype-scoped `HttpSecurity` builder; `http.build()` turns the configuration into a `DefaultSecurityFilterChain` with 16 filters, which `FilterChainProxy` uses for every request.
+### Behaviour matrix
 
-**Relationships.** Its existence makes `SpringBootWebSecurityConfiguration` back off. The rules end up inside an `AuthorizationManager` used by `AuthorizationFilter`. If an `AuthorizationEventPublisher` bean exists, the `AuthorizationFilter` gets it too.
+| # | Scenario | Expected | Request | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | Anonymous, public page | 200 | `GET /api/public/whoami` | `anonymousUser`, `ROLE_ANONYMOUS` |
+| 2 | Alice, public page | 200 | `-u alice:alice-password` `/api/public/whoami` | `alice`, `FACTOR_PASSWORD`, `ROLE_USER` |
+| 3 | Wrong password, public page | 401 | `-u alice:wrong` `/api/public/whoami` | `WWW-Authenticate`; log: `AUTHENTICATION failure` |
+| 4 | Anonymous, login needed | 401 | `GET /api/hello` | `WWW-Authenticate`; log: `AUTHORIZATION denied: user=anonymousUser` |
+| 5 | Alice, login needed | 200 | `-u alice:alice-password` `/api/hello` | `Hello, you are authenticated!` |
+| 6 | Unknown user | 401 | `-u mallory:x` `/api/hello` | Same response as a wrong password |
+| 7 | Anonymous, role USER needed | 401 | `GET /api/user/profile` | `WWW-Authenticate` |
+| 8 | Alice, role USER needed | 200 | `-u alice:alice-password` `/api/user/profile` | `you have the role USER` |
+| 9 | Anonymous, role ADMIN needed | 401 | `GET /api/admin/report` | `WWW-Authenticate`; log: denied for `anonymousUser` |
+| 10 | Alice, role ADMIN needed | 403 | `-u alice:alice-password` `/api/admin/report` | No `WWW-Authenticate`; JSON `"status":403`; log: success, then denied |
+| 11 | Wrong password, role ADMIN needed | 401 | `-u alice:wrong` `/api/admin/report` | Log: failure only, no denied line |
+| 12 | Browser, anonymous, admin page | 302 | `-H "Accept: text/html"` `/api/admin/report` | `Location: /login` |
 
-**Methods.** `securityFilterChain(HttpSecurity http)`: package-private `@Bean` method; it does not need to be public.
+### Why did this happen?
 
-### AccessController.java
+#### Rows 1 and 2: the public page shows who you are
 
-**Purpose.** Four endpoints, each protected by a different rule.
+Both callers pass, because the rule for `/api/public/**` accepts everybody. The interesting part is the body. Without a login you are not "nobody" but a placeholder identity called `anonymousUser`. With a login you are `alice`, and you carry your role plus a marker saying you proved yourself with a password.
 
-**Responsibilities.** Returns JSON. Contains no security decision: if a method runs, the filters have already allowed the request.
+#### Rows 3, 6 and 11: a failed login ends the request
 
-**Lifecycle.** Stateless singleton; safe for concurrent requests.
+The first question fails, so the application stops immediately and answers 401, whatever the rule for the page would have been. A public page does not help (row 3), and the log of row 11 has no access line: the second question was never asked. An unknown user name (row 6) gets exactly the same answer as a wrong password, so an attacker cannot use the response to find out which user names exist.
 
-**Relationships.** Reads `SecurityContextHolder` in `whoAmI()`; uses the two DTO records.
+#### Rows 4, 7 and 9: no login, page not open
 
-| Method | Mapping | Rule | Explanation |
+The anonymous caller passes the first question (there was nothing to check) and reaches the rules. The rules refuse. Because the caller is not logged in, the refusal becomes "log in first": 401 with instructions in `WWW-Authenticate`. Row 9 is the important one: the page is for administrators, yet the answer is still 401, because an administrator who forgot the login would be let in after logging in.
+
+#### Rows 5 and 8: logged in and allowed
+
+Both questions succeed. `/api/hello` needs any real login; `/api/user/profile` needs the role USER, which Alice has.
+
+#### Row 10: logged in, not allowed
+
+The only 403 of the matrix. Alice passes the first question and fails the second. The log shows both lines, in that order. There is no `WWW-Authenticate` header, because no login would change the answer.
+
+#### Row 12: same decision, different client
+
+For a browser, "log in first" is a redirect to a login page rather than a bare 401. The decision is the same as in row 9; only the way of asking for a login differs.
+
+Chapter 9 shows the internal mechanism behind each group of rows.
+
+### Request flow
+
+```mermaid
+flowchart TB
+    R["Incoming request"] --> H{"Login sent?"}
+    H -- "yes" --> V{"Login correct?"}
+    V -- "no" --> F401["401<br/>rows 3, 6, 11"]
+    V -- "yes" --> AU["Caller: alice<br/>ROLE_USER, FACTOR_PASSWORD"]
+    H -- "no" --> AN["Caller: anonymousUser<br/>ROLE_ANONYMOUS"]
+    AU --> RULE{"First matching rule<br/>allows this caller?"}
+    AN --> RULE
+    RULE -- "yes" --> OK["200<br/>rows 1, 2, 5, 8"]
+    RULE -- "no, anonymous" --> A401["401 or 302 /login<br/>rows 4, 7, 9, 12"]
+    RULE -- "no, logged in" --> A403["403<br/>row 10"]
+```
+
+*Figure 6.1 - Request flow. Every row of the matrix ends in one of the four boxes at the bottom.*
+
+> **Checkpoint #4**
+>
+> **Question.** You change Alice's role to `USER,ADMIN` and restart. Which rows of the matrix change, and which tests fail?
+>
+> **Answer.** Only row 10 changes: 403 becomes 200. The tests that expect Alice to be refused the report fail, and so does the test that checks her stored roles. Name and password did not change, so no authentication row moves. You changed authorization data only.
+
+## Part 3 · Understand
+
+You have seen the behaviour. Now name the concepts, read the code as architecture, and look inside Spring Security.
+
+## 7. Core Concepts
+
+**Reused from 01.01:** Spring Boot's default security (every endpoint locked, HTTP Basic and form login) and the idea of a filter chain in front of the application. See 01.01, Chapter 7.
+
+**Met here, taught later:** the `SecurityFilterChain` in depth (01.06), the `SecurityContext` (01.09, 01.10), roles in depth (01.11), custom 401 and 403 responses (01.12, 01.13), multi-factor login (module 13).
+
+#### Authentication: "who are you?"
+
+- **You see:** A 200 with your name on `whoami`, or a 401 for a wrong password (rows 2 and 3).
+- **Spring stores:** An `Authentication` object: the principal (`alice`), the authorities, and whether it is authenticated. The password is erased from it after a successful login.
+- **Why it matters:** It is the input for every later decision. Authorization never sees a password, only this object.
+- **Mistakes:** Thinking that a successful login grants access. It only establishes identity.
+
+#### Authorization: "what may you do?"
+
+- **You see:** 200 or a refusal on a protected page (rows 8 and 10).
+- **Spring stores:** Nothing per request. It evaluates the rules against the `Authentication` and the request and returns a decision: granted or denied.
+- **Why it matters:** It is the check that was missing in the story. Broken access control is OWASP's number one risk.
+- **Mistakes:** Protecting sensitive pages with "logged in" only.
+
+|  | Authentication | Authorization |
+| --- | --- | --- |
+| Question | Who are you? | What may you do? |
+| Input | Credentials (password, token, certificate) | `Authentication` + request |
+| Output | `Authentication` with principal and authorities | Granted or denied |
+| Failure | `AuthenticationException` → 401 | `AccessDeniedException` → 403 (or 401 if anonymous) |
+| Changes when… | you switch login technology | business rules change |
+
+#### Principal and credentials
+
+- **You see:** `"name":"alice"` in `whoami`. You never see the password again after sending it.
+- **Spring stores:** The principal is the identity; the credentials are the proof. Spring keeps the first and erases the second.
+- **Why it matters:** Access rules can use the identity without ever touching secrets.
+- **Mistakes:** Logging `getCredentials()` or the `Authorization` header.
+
+#### Authority and role
+
+- **You see:** `ROLE_USER` in Alice's `authorities`.
+- **Spring stores:** A list of `GrantedAuthority` strings. A role is an authority whose name starts with `ROLE_`. `roles=USER` stores `ROLE_USER`; `hasRole("USER")` checks for `ROLE_USER`.
+- **Why it matters:** Rules compare required authorities with granted ones. Spring does not interpret the strings; their meaning is yours.
+- **Mistakes:** Doubling the prefix: `roles=ROLE_USER` or `hasRole("ROLE_ADMIN")`.
+
+#### Factor authority (new in Spring Security 7)
+
+- **You see:** `FACTOR_PASSWORD` next to `ROLE_USER` (row 2).
+- **Spring stores:** A `FactorGrantedAuthority` added to the login result. It records *how* the identity was proven, and when. It belongs to the login, not to the stored user.
+- **Why it matters:** Rules can require several factors (for example a password and a one-time code). This is the basis of multi-factor login (module 13).
+- **Mistakes:** Expecting `containsExactly("ROLE_USER")` on a logged-in caller in tests.
+
+#### The anonymous caller
+
+- **You see:** `anonymousUser` with `ROLE_ANONYMOUS` (row 1).
+- **Spring stores:** An `AnonymousAuthenticationToken` whenever no login was sent. The security context is never empty.
+- **Why it matters:** Rules treat "nobody" like any other caller, and code never needs `null` checks. `permitAll()` accepts it; `authenticated()` does not.
+- **Mistakes:** `isAuthenticated()` returns `true` for this token. Check the type, or use `AuthenticationTrustResolver`.
+
+#### 401 Unauthorized and 403 Forbidden
+
+- **You see:** 401 with `WWW-Authenticate` (rows 3, 4, 9); 403 without it (row 10).
+- **Spring stores:** Nothing. Two strategies produce the responses: the *authentication entry point* ("please log in": 401 or a redirect to `/login`) and the *access denied handler* ("no": 403).
+- **Why it matters:** RFC 9110 defines 401 as missing or invalid credentials and requires `WWW-Authenticate`. 403 means the server understood and refuses; logging in again will not help. The name "Unauthorized" is a historical mistake: 401 is about authentication.
+- **Mistakes:** Returning 403 for a missing login, or 401 for a missing role.
+
+> **Memory hook**
+>
+> **401**: "I don't know who you are. Tell me." **403**: "I know exactly who you are. No."
+
+#### Ordered access rules
+
+- **You see:** The five lines inside `authorizeHttpRequests`.
+- **Spring stores:** An ordered list of (matcher, rule) pairs, built once at startup.
+- **Why it matters:** The first matching rule decides; later rules are not consulted. Order is part of the security.
+- **Mistakes:** A broad rule such as `/api/**` above a specific one such as `/api/admin/**`.
+
+#### Security events
+
+- **You see:** The `AUTHENTICATION` and `AUTHORIZATION` log lines.
+- **Spring stores:** Nothing; events are published and forgotten. Login events are on by default in Spring Boot; access events need a publisher bean.
+- **Why it matters:** Auditing, brute-force detection (module 12), support.
+- **Mistakes:** Expecting access events without the publisher bean.
+
+> **Checkpoint #5**
+>
+> **Question.** `whoami` for an anonymous caller returns `"authenticated":false`, yet the anonymous token's `isAuthenticated()` returns `true`. Why does our controller report `false`?
+>
+> **Answer.** Because `whoAmI()` first checks whether the object is an `AnonymousAuthenticationToken`. The anonymous token is a valid *identity object*, so it says it is authenticated, but it is not a *real login*. Code that needs a real login must check the type.
+
+## 8. Source Code Deep Dive
+
+### Component diagram
+
+```mermaid
+flowchart TB
+    PROPS["application.properties<br/>spring.security.user.*"]:::ours --> SP["SecurityProperties"]:::boot
+    SP --> UDSAC["UserDetailsService-<br/>AutoConfiguration"]:::boot
+    UDSAC --> IMUDM["InMemoryUserDetailsManager<br/>alice, ROLE_USER"]:::sec
+    SC["SecurityConfig"]:::ours --> SFC["SecurityFilterChain"]:::sec
+    SFC --> AF["AuthorizationFilter"]:::sec
+    SFC --> BAF["BasicAuthenticationFilter"]:::sec
+    BAF --> AM["AuthenticationManager"]:::sec
+    AM --> IMUDM
+    SEC["SecurityEventsConfig"]:::ours --> AEP["SpringAuthorization-<br/>EventPublisher"]:::sec
+    AF --> AEP
+    AEP --> SEL["SecurityEventLogger"]:::ours
+    AM -. "auth events" .-> SEL
+    AF -->|granted| AC["AccessController"]:::ours
+    classDef boot fill:#e3edf2,stroke:#2e6e8e
+    classDef sec fill:#eef3ef,stroke:#5fa035
+    classDef ours fill:#fbeee3,stroke:#d9822b
+```
+
+*Figure 8.1 - Components. Blue: Spring Boot auto-configuration. Green: Spring Security. Orange: our code and configuration.*
+
+Our code touches Spring Security in only three places: the rules (`SecurityConfig`), the event publisher (`SecurityEventsConfig`) and the listener (`SecurityEventLogger`). The user is configuration, not code. The controller depends on nothing security-related except reading the current caller.
+
+### SecurityConfig
+
+- **Purpose:** Defines how callers log in and which caller may reach which URL.
+- **Responsibilities:** Declares one `SecurityFilterChain` bean; lists the access rules; enables HTTP Basic and form login.
+- **Dependencies:** `HttpSecurity`, injected by Spring.
+- **Lifecycle:** `securityFilterChain(...)` runs once at startup. `http.build()` produces a chain of 16 filters used for every request.
+- **Relationships:** Its existence makes Spring Boot's default chain back off. The rules end up in the `AuthorizationFilter`.
+- **Methods:** `securityFilterChain(HttpSecurity http)`: a package-private `@Bean` method; it does not need to be public.
+- **Design:** All URL rules in one place, ordered from specific to general, ending with a deny-by-default `anyRequest().authenticated()`. The `/error` rule comes first so error pages never hide the real status.
+
+### AccessController
+
+- **Purpose:** Four endpoints, one per access level.
+- **Responsibilities:** Return JSON. Make no security decision: if a method runs, access was already granted.
+- **Dependencies:** `SecurityContextHolder` (only in `whoAmI()`), the two DTO records.
+- **Lifecycle:** Stateless singleton; safe for concurrent requests.
+- **Relationships:** Reached only through the security filters.
+- **Design:** Paths grouped by audience (`/public`, `/user`, `/admin`) so one matcher per group is enough. Documentation annotations describe 401 and 403 separately.
+
+| Method | Mapping | Rule | What it does |
 | --- | --- | --- | --- |
-| `whoAmI()` | `GET /api/public/whoami` | `permitAll()` | Describes the current `Authentication`: name, real login or not, authorities, class. |
-| `hello()` | `GET /api/hello` | `authenticated()` | Any logged-in caller. |
-| `profile()` | `GET /api/user/profile` | `hasRole("USER")` | alice: 200. |
-| `adminReport()` | `GET /api/admin/report` | `hasRole("ADMIN")` | alice: 403. Nobody in this tutorial can reach it; 01.03 adds an admin. |
+| `whoAmI()` | `GET /api/public/whoami` | `permitAll()` | Describes the current caller: name, real login or not, sorted authorities, token class. |
+| `hello()` | `GET /api/hello` | `authenticated()` | A greeting for any real login. |
+| `profile()` | `GET /api/user/profile` | `hasRole("USER")` | Alice: 200. |
+| `adminReport()` | `GET /api/admin/report` | `hasRole("ADMIN")` | Alice: 403. Bob arrives in 01.03. |
 
-### SecurityEventsConfig.java
+### SecurityEventsConfig
 
-**Purpose.** Switches on authorization events.
+- **Purpose:** Switches on access events.
+- **Responsibilities:** Registers a `SpringAuthorizationEventPublisher`, which forwards access refusals to Spring's event bus.
+- **Dependencies:** `ApplicationEventPublisher`.
+- **Lifecycle:** Singleton created before the filter chain is built, so the chain can pick it up.
+- **Relationships:** Found by the `authorizeHttpRequests` configurer and handed to `AuthorizationFilter`.
+- **Methods:** `authorizationEventPublisher(ApplicationEventPublisher)`.
+- **Design:** Kept in its own package: observation is optional and can be removed without changing behaviour.
 
-**Responsibilities.** Registers `SpringAuthorizationEventPublisher`, which forwards authorization denials to Spring's `ApplicationEventPublisher`.
+### SecurityEventLogger
 
-**Lifecycle.** Singleton created at startup, before the filter chain is built, so the chain can pick it up.
+- **Purpose:** One INFO line per security decision.
+- **Responsibilities:** Listens for login success, login failure and access denied.
+- **Dependencies:** SLF4J logger only.
+- **Lifecycle:** Listener methods run synchronously on the request thread, at the moment the event is published.
+- **Relationships:** Receives login events from `ProviderManager` and access events from `AuthorizationFilter`.
+- **Methods:** `onAuthenticationSuccess`: logs name and authorities. `onAuthenticationFailure`: logs name and the exception type, never the password. `onAuthorizationDenied`: logs the caller and `METHOD /path`.
+- **Design:** Listens for the abstract failure event, so every failure reason (bad password, unknown user, locked account) is covered by one method.
 
-**Relationships.** Found by `AuthorizeHttpRequestsConfigurer` and handed to `AuthorizationFilter`.
+### OpenApiConfig, CallerResponse, MessageResponse
 
-### SecurityEventLogger.java
-
-**Purpose.** Writes one INFO line per security event.
-
-**Responsibilities.** Three `@EventListener` methods: authentication success, authentication failure (any subclass of `AbstractAuthenticationFailureEvent`), authorization denied.
-
-**Lifecycle.** Listener methods run synchronously, on the request thread, at the moment the event is published.
-
-**Relationships.** Receives events from `ProviderManager` (through `DefaultAuthenticationEventPublisher`) and from `AuthorizationFilter` (through `SpringAuthorizationEventPublisher`).
-
-### OpenApiConfig.java
-
-**Purpose.** Swagger description of the API and its HTTP Basic scheme. Documentation only, exactly as in 01.01.
-
-### CallerResponse, MessageResponse
-
-**Purpose.** Immutable JSON records. `CallerResponse` has four fields: `name`, `authenticated`, `authorities` (sorted, so the output is stable) and `type`.
+- **OpenApiConfig:** Swagger metadata and the HTTP Basic scheme. Documentation only, as in 01.01.
+- **CallerResponse:** Immutable record: `name`, `authenticated`, `authorities` (sorted, so output is stable), `type`.
+- **MessageResponse:** Immutable record with one `message`.
 
 ### application.properties
 
-| Property | Explanation |
-| --- | --- |
-| `spring.security.user.name` | User name of the single in-memory user. Authentication data. |
-| `spring.security.user.password` | Its password, stored as `{noop}alice-password`. Because it is set, nothing is generated or logged. |
-| `spring.security.user.roles` | Comma-separated roles; each becomes `ROLE_<name>`. Authorization data. |
-| `logging.level...events` | Keeps the event logger at INFO. |
-| `springdoc.*` | Swagger paths, as in 01.01. |
+| Property | Question | Explanation |
+| --- | --- | --- |
+| `spring.security.user.name` | who | Name of the single in-memory user. |
+| `spring.security.user.password` | who | Stored as `{noop}alice-password`: no hashing yet (01.04). |
+| `spring.security.user.roles` | what | Comma-separated; each becomes `ROLE_<name>`. |
+| `logging.level...events` | - | Keeps the event logger at INFO. |
 
-## 8. Spring Internals
+## 9. Spring Security Internals
 
-### The two phases in the chain
+Now the boxes of Chapter 2 get their real names. Everything below happens inside one component: the security filter chain that sits in front of Spring MVC.
+
+### The two questions in the filter chain
 
 ```text
 HTTP request
@@ -825,17 +1121,16 @@ FilterChainProxy → our SecurityFilterChain
    ↓
 HeaderWriterFilter, CsrfFilter, LogoutFilter ...
    ↓
-PHASE 1: AUTHENTICATION (who are you?)
+QUESTION 1: WHO ARE YOU?
    UsernamePasswordAuthenticationFilter   POST /login (form)
    BasicAuthenticationFilter              Authorization: Basic ...
-      → AuthenticationManager → DaoAuthenticationProvider
-      → InMemoryUserDetailsManager (alice)
-      failure: entry point → 401, chain stops
-   AnonymousAuthenticationFilter          nobody? → anonymousUser
-   ↓   SecurityContextHolder now holds an Authentication, never null
-PHASE 2: AUTHORIZATION (what may you do?)
+      → ProviderManager → DaoAuthenticationProvider → InMemoryUserDetailsManager
+      failure: entry point → 401, the chain stops here
+   AnonymousAuthenticationFilter          nothing sent? → anonymousUser
+   ↓   the SecurityContext now always holds an Authentication
+QUESTION 2: WHAT MAY YOU DO?
    ExceptionTranslationFilter             wraps the rest, catches exceptions
-   AuthorizationFilter                    rules from authorizeHttpRequests
+   AuthorizationFilter                    our rules
       denied → AccessDeniedException
          anonymous     → entry point         → 401
          authenticated → AccessDeniedHandler → 403
@@ -864,45 +1159,84 @@ DispatcherServlet → AccessController
 | 15 | **`ExceptionTranslationFilter`** |
 | 16 | **`AuthorizationFilter`** |
 
-*Read left to right, top to bottom. Green: filters 7, 11 and 14 answer "who are you?", filters 15 and 16 answer "what may you do?". Bold: the filters used in this tutorial.*
+*Read left to right, top to bottom. Filters 7, 11 and 14 answer "who are you?"; filters 15 and 16 answer "what may you do?". Bold: the filters used in this tutorial.*
 
-*Figure 8.1 - The 16 filters of our chain. The list is identical to the default chain of 01.01, because we enabled the same features again; only the rules inside filter 16 changed.*
+*Figure 9.1 - The 16 filters of our chain. The list is identical to 01.01's default chain, because we switched on the same features; only the rules inside filter 16 changed.*
 
-```text
-DEBUG o.s.s.web.DefaultSecurityFilterChain : Will secure any request with filters:
-DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter,
-HeaderWriterFilter, CsrfFilter, LogoutFilter, UsernamePasswordAuthenticationFilter,
-DefaultResourcesFilter, DefaultLoginPageGeneratingFilter, DefaultLogoutPageGeneratingFilter,
-BasicAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter,
-AnonymousAuthenticationFilter, ExceptionTranslationFilter, AuthorizationFilter
+You can print this list yourself: set `logging.level.org.springframework.security=DEBUG` and look for `Will secure any request with filters` at startup.
+
+### Security flow
+
+```mermaid
+flowchart TB
+    subgraph AUTHN ["Question 1: who are you?"]
+        B["BasicAuthenticationFilter"] --> AN["AnonymousAuthenticationFilter"]
+    end
+    subgraph AUTHZ ["Question 2: what may you do?"]
+        E["ExceptionTranslationFilter"] --> A["AuthorizationFilter"]
+    end
+    AN --> E
+    A --> C["AccessController"]
+    B -. "bad credentials" .-> EP401["entry point: 401"]
+    A -. "AccessDeniedException" .-> E
+    E -. "anonymous" .-> EP["entry point: 401"]
+    E -. "authenticated" .-> ADH["AccessDeniedHandler: 403"]
 ```
+
+*Figure 9.2 - Security flow. ExceptionTranslationFilter sits in front of AuthorizationFilter so it can catch its exception and choose between 401 and 403.*
+
+Rows 3, 6 and 11 of the matrix leave through the dotted line at the top left. Rows 4, 7 and 9 leave through "anonymous", row 10 through "authenticated".
+
+### Sequence: Alice and the admin report (row 10)
+
+```mermaid
+sequenceDiagram
+    participant C as curl
+    participant B as Basic filter
+    participant M as ProviderManager
+    participant X as ExceptionTranslation
+    participant A as Authorization filter
+    C->>B: GET /api/admin/report
+    B->>M: authenticate(alice)
+    M-->>B: ok, ROLE_USER
+    Note over M: success event
+    B->>X: next filter
+    X->>A: next filter
+    A->>A: hasRole ADMIN? no
+    Note over A: denied event
+    A-->>X: AccessDenied
+    X->>X: anonymous? no
+    X-->>C: 403 Forbidden
+```
+
+*Figure 9.3 - Alice is authenticated first and denied second; the two events appear in the same order in the log. "Basic filter" is BasicAuthenticationFilter, "ExceptionTranslation" is ExceptionTranslationFilter, "Authorization filter" is AuthorizationFilter.*
 
 ### Internal classes, in execution order
 
-| Class | Phase | What it does in this tutorial |
+| Class | Question | What it does here |
 | --- | --- | --- |
-| `BasicAuthenticationFilter` | authentication | Decodes the header with `BasicAuthenticationConverter`, calls the `AuthenticationManager`. On success stores the result in the `SecurityContextHolder` *and* in the request-attribute `SecurityContextRepository`. On failure calls the entry point directly and does not continue the chain. |
-| `ProviderManager` | authentication | The `AuthenticationManager`. Asks `DaoAuthenticationProvider`, publishes success or failure events, erases credentials. |
-| `DaoAuthenticationProvider` | authentication | Loads alice, checks account flags, compares passwords (`{noop}`), copies her authorities into the result and adds `FACTOR_PASSWORD`. |
-| `AnonymousAuthenticationFilter` | authentication | If the context is still empty, supplies an `AnonymousAuthenticationToken`. |
-| `ExceptionTranslationFilter` | authorization | Calls the rest of the chain inside a `try`. Turns `AccessDeniedException` into 401 (anonymous, via entry point) or 403 (via `AccessDeniedHandlerImpl`). |
-| `AuthorizationFilter` | authorization | Asks `RequestMatcherDelegatingAuthorizationManager` for a decision. Publishes the result, throws `AuthorizationDeniedException` (a subclass of `AccessDeniedException`) when denied. |
-| `RequestMatcherDelegatingAuthorizationManager` | authorization | Holds our five rules in order; delegates to the first whose matcher matches. |
-| `AuthorityAuthorizationManager` | authorization | Implements `hasRole`/`hasAuthority`: is one of the required authorities among the granted ones? |
-| `AuthenticatedAuthorizationManager` | authorization | Implements `authenticated()`: not null, authenticated and not anonymous. |
+| `BasicAuthenticationFilter` | who | Decodes the header, calls the `AuthenticationManager`. On success stores the result in the `SecurityContextHolder` and in a request attribute. On failure calls the entry point itself and does *not* continue the chain. |
+| `ProviderManager` | who | The `AuthenticationManager`. Delegates to a provider, publishes success or failure events, erases credentials. |
+| `DaoAuthenticationProvider` | who | Loads Alice, checks account flags, compares the password, copies her authorities and adds `FACTOR_PASSWORD`. |
+| `AnonymousAuthenticationFilter` | who | If the context is still empty, supplies an `AnonymousAuthenticationToken`. |
+| `ExceptionTranslationFilter` | what | Runs the rest of the chain inside a `try`; turns `AccessDeniedException` into 401 or 403. |
+| `AuthorizationFilter` | what | Asks the `AuthorizationManager` for a decision, publishes it, throws `AuthorizationDeniedException` when denied. |
+| `RequestMatcherDelegatingAuthorizationManager` | what | Holds our five rules in order; delegates to the first whose matcher matches. |
+| `AuthorityAuthorizationManager` | what | Implements `hasRole` and `hasAuthority`. |
+| `AuthenticatedAuthorizationManager` | what | Implements `authenticated()`: present, authenticated and not anonymous. |
 
 ### How ExceptionTranslationFilter chooses between 401 and 403
 
 ```mermaid
 flowchart TB
     EX["AccessDeniedException<br/>from AuthorizationFilter"] --> Q{"Is the caller anonymous<br/>(or remember-me)?"}
-    Q -- "yes" --> SAVE["save request in RequestCache"]
+    Q -- "yes" --> SAVE["save the request in the RequestCache"]
     SAVE --> EP["AuthenticationEntryPoint<br/>Basic: 401 + WWW-Authenticate<br/>browser: 302 /login"]
     Q -- "no" --> ADH["AccessDeniedHandler<br/>403 Forbidden"]
     AEX["AuthenticationException"] --> EP
 ```
 
-*Figure 8.2 - The decision that separates the two status codes.*
+*Figure 9.4 - The decision that separates the two status codes.*
 
 Simplified from the Spring Security source:
 
@@ -919,6 +1253,8 @@ private void handleAccessDeniedException(...) {
 }
 ```
 
+The entry point is a `DelegatingAuthenticationEntryPoint`: requests that look like a browser (`Accept: text/html`) get form login's redirect, everything else gets HTTP Basic's 401. That is row 12.
+
 ### How hasRole is evaluated
 
 ```mermaid
@@ -931,122 +1267,97 @@ flowchart TB
     G -- "alice: ROLE_USER,<br/>FACTOR_PASSWORD" --> D["AuthorizationDecision(false)"]
 ```
 
-*Figure 8.3 - First match wins. The /api/user/** and anyRequest() rules are never consulted for this URL.*
+*Figure 9.5 - First match wins. The /api/user/** and anyRequest() rules are never consulted for this URL.*
 
 ### Where the authorities come from
 
-`UserDetailsServiceAutoConfiguration` builds alice with `User.withUsername("alice").password("{noop}alice-password").roles("USER")`. `roles("USER")` stores the authority `ROLE_USER`. On login, `DaoAuthenticationProvider` creates a `UsernamePasswordAuthenticationToken` with these authorities plus a `FactorGrantedAuthority` named `FACTOR_PASSWORD`. The stored user itself does not hold the factor authority; it belongs to the *login*, not to the user.
+`UserDetailsServiceAutoConfiguration` builds Alice with `User.withUsername("alice").password("{noop}alice-password").roles("USER")`. On login, `DaoAuthenticationProvider` creates a `UsernamePasswordAuthenticationToken` with these authorities plus a `FactorGrantedAuthority` named `FACTOR_PASSWORD`. The stored user does not hold the factor; it belongs to the login.
 
-### Why a failed login never reaches authorization
+### Why a failed login never reaches the rules
 
-`BasicAuthenticationFilter` handles its own failures: it clears the context, calls `AuthenticationEntryPoint.commence(...)` and returns without calling `chain.doFilter`. That design is intentional: if bad credentials fell back to anonymous, a client with an expired password would silently get anonymous content and never notice the problem.
+`BasicAuthenticationFilter` handles its own failures: it clears the context, calls `AuthenticationEntryPoint.commence(...)` and returns without calling `chain.doFilter`. If bad credentials fell back to anonymous, a client with an expired password would silently get anonymous content and never notice.
 
-## 9. Database Design
+### Why /error must be open
 
-This tutorial has **no database**. alice lives in memory, built from `spring.security.user.*`. There is no ER diagram, no table, no index in this step.
+When a filter or controller sends an error, Tomcat forwards to `/error`, and the security chain runs again for that error dispatch. HTTP Basic keeps Alice's login in a request attribute, so the error dispatch still knows her. Failures that happen *before* a login is stored (such as a CSRF rejection of a `POST`) leave the error dispatch anonymous; if `/error` were protected, the client would see a 401 instead of the real status.
 
-It is still worth looking at how the two concepts will map to tables, because the separation you learned here is also a separation in the data model. In tutorial 02.07 users move to a database with the standard Spring Security schema:
-
-```mermaid
-erDiagram
-    USERS ||--o{ AUTHORITIES : has
-    USERS {
-        varchar username PK "authentication"
-        varchar password "authentication"
-        boolean enabled "authentication"
-    }
-    AUTHORITIES {
-        varchar username FK
-        varchar authority "authorization, e.g. ROLE_USER"
-    }
-```
-
-*Figure 9.1 - Preview (02.07): the user row answers "who", the authority rows answer "what".*
-
-> **Security considerations for the future tables**
+> **Checkpoint #6**
 >
-> - Passwords are stored as hashes only (01.04).
-> - A unique index on `authorities(username, authority)` prevents duplicate grants.
-> - Who may *change* the authorities table is itself an authorization question: an endpoint that lets users edit their own roles is a privilege escalation bug.
+> **Question.** Both a stranger and Alice cause the same `AccessDeniedException` on the admin report. Which component turns one into 401 and the other into 403, and what does it look at?
+>
+> **Answer.** `ExceptionTranslationFilter`. It asks `AuthenticationTrustResolver` whether the current `Authentication` is anonymous. Anonymous: the entry point (401 or redirect). Otherwise: the access denied handler (403).
+
+## Part 4 · Run and Test
+
+Run the application through Swagger UI and Docker, see why there is no database yet, and read every test.
 
 ## 10. Swagger/OpenAPI Guide
 
-### How to start Swagger
+### How to open Swagger UI
 
 1. Start the application: `./mvnw spring-boot:run`.
 2. Open <http://localhost:8080/swagger-ui.html>.
-3. Swagger UI falls under `anyRequest().authenticated()`, so the browser is redirected to `/login`. Sign in as `alice` / `alice-password`.
+3. Swagger UI falls under `anyRequest().authenticated()`, so the browser is redirected to `/login` (row 12 of the matrix). Sign in as `alice` / `alice-password`.
 
-> *Screenshot placeholder: the login page before Swagger UI*
+> *Screenshot placeholder: the login page in front of Swagger UI*
 
 ### How to authenticate
 
-Click **Authorize**, enter `alice` / `alice-password` in the *basicAuth* dialog and confirm. Swagger UI now sends the `Authorization: Basic` header with each call.
+This tutorial uses HTTP Basic. Click **Authorize**, enter `alice` / `alice-password` in the *basicAuth* dialog and confirm. Swagger UI now sends `Authorization: Basic ...` with each call.
 
 > *Screenshot placeholder: the Authorize dialog with basicAuth*
 
 > **Session versus header**
 >
-> After the form login the browser also has a session cookie. Swagger UI calls therefore stay authenticated even if you click **Logout** in the Authorize dialog. To test anonymous calls, use curl or Postman, or open Swagger UI in a private window.
+> After the form login the browser also holds a session cookie, so Swagger UI calls stay authenticated even after **Logout** in the Authorize dialog. To test anonymous calls, use curl or Postman, or a private browser window.
 
-### How to test endpoints
+### How to test every endpoint
 
-Expand `GET /api/admin/report`, click **Try it out** and **Execute**. The response is `403` with Spring Boot's JSON error body. Then execute `GET /api/user/profile`: `200`. Same user, same login, different authorization.
+1. Expand `GET /api/public/whoami`, click **Try it out**, **Execute**: 200 with Alice's authorities.
+2. `GET /api/hello`: 200.
+3. `GET /api/user/profile`: 200.
+4. `GET /api/admin/report`: 403 with Spring Boot's JSON error body. Same user, same login, different answer.
 
 > *Screenshot placeholder: GET /api/admin/report in Swagger UI with response 403*
 
 ### Endpoint reference
 
-| Endpoint | Rule | Responses | Example body |
+| Endpoint | Who may call it | Success example | Rejections |
 | --- | --- | --- | --- |
-| `GET /api/public/whoami` | `permitAll()` | 200; 401 (wrong credentials) | `{"name":"alice","authenticated":true,"authorities":["FACTOR_PASSWORD","ROLE_USER"],"type":"UsernamePasswordAuthenticationToken"}` |
-| `GET /api/hello` | `authenticated()` | 200; 401 | `{"message":"Hello, you are authenticated!"}` |
-| `GET /api/user/profile` | `hasRole("USER")` | 200; 401; 403 | `{"message":"Your profile: you have the role USER."}` |
-| `GET /api/admin/report` | `hasRole("ADMIN")` | 200; 401; 403 | `{"status":403,"error":"Forbidden","path":"/api/admin/report"}` for alice |
+| `GET /api/public/whoami` | Everybody | 200 `{"name":"alice","authenticated":true,"authorities":["FACTOR_PASSWORD","ROLE_USER"],"type":"UsernamePasswordAuthenticationToken"}` | 401 for wrong credentials |
+| `GET /api/hello` | Any real login | 200 `{"message":"Hello, you are authenticated!"}` | 401 |
+| `GET /api/user/profile` | Role USER | 200 `{"message":"Your profile: you have the role USER."}` | 401; 403 without ROLE_USER |
+| `GET /api/admin/report` | Role ADMIN | 200 `{"message":"Admin report: 42 new orders today."}` (from 01.03 on, for Bob) | 401; 403 `{"status":403,"error":"Forbidden"}` for Alice |
 
-## 11. H2 Database Guide
+## 11. Database and H2 Guide
 
-The series uses an H2 file database (`jdbc:h2:file:./database/securitydb`) from the first tutorial that stores data. Tutorial 01.02 stores nothing: the user comes from `application.properties`. This chapter therefore shows how the console will be opened later, because it is a perfect authorization example.
+**This tutorial stores no data.** Alice lives in memory, built from `spring.security.user.*` at startup. There are no tables, no Flyway migrations and no H2 console yet. Persistence arrives in tutorial 02.07, which moves users into the H2 file database `jdbc:h2:file:./database/securitydb`.
 
-### Configuration (preview)
+One preview is useful, because the separation you learned here is also a separation in the data model. Spring Security's standard schema stores the two questions in two tables:
 
-```properties
-spring.datasource.url=jdbc:h2:file:./database/securitydb
-spring.datasource.username=sa
-spring.datasource.password=
-spring.h2.console.enabled=true
-spring.h2.console.path=/h2-console
+```mermaid
+erDiagram
+    USERS ||--o{ AUTHORITIES : has
+    USERS {
+        varchar username PK "who: authentication"
+        varchar password "who: authentication"
+        boolean enabled "who: authentication"
+    }
+    AUTHORITIES {
+        varchar username FK
+        varchar authority "what: e.g. ROLE_USER"
+    }
 ```
 
-### H2 Console
+*Figure 11.1 - Preview (02.07): the user row answers "who", the authority rows answer "what".*
 
-The H2 console is an administration tool with full read and write access to the database. Exposing it is an *authorization* decision, and with today's knowledge the rule writes itself:
-
-```java
-.requestMatchers("/h2-console/**").hasRole("ADMIN")
-```
-
-It would be a mistake to use `permitAll()` for it, even locally, if the port can be reached from other machines. Later tutorials also relax CSRF and frame options for this path, for local development only.
-
-> *Screenshot placeholder: H2 console login screen (from tutorial 02.07 on)*
-
-### Useful queries (from 02.07 on)
-
-```sql
-SELECT u.username, a.authority
-FROM users u JOIN authorities a ON a.username = u.username
-ORDER BY u.username;
-```
-
-### Inspecting data
-
-The file lives under `./database/` and survives restarts. Stop the application before opening it with another tool; H2 file mode allows one process at a time.
+When the H2 console arrives, opening it is itself an access decision: it gives full read and write access to the database, so it belongs behind `hasRole("ADMIN")`, never `permitAll()`.
 
 ## 12. Docker Guide
 
-### Dockerfile
+The jar is built on your machine first; the image builds nothing. It holds only a JRE and that jar, and runs it as a non-root user. No JDK, no Maven, no source code.
 
-The jar is built on your machine with `./mvnw package`; the Dockerfile only copies it onto a JRE image and runs it as a non-root user. The image holds no JDK, no Maven and no source code.
+### Dockerfile
 
 ```dockerfile
 FROM eclipse-temurin:21-jre
@@ -1086,34 +1397,48 @@ services:
 | Variable | Property | Effect |
 | --- | --- | --- |
 | `SPRING_SECURITY_USER_NAME` | `spring.security.user.name` | Overrides the user name. |
-| `SPRING_SECURITY_USER_PASSWORD` | `spring.security.user.password` | Overrides the password. Set in compose, so you can change it without rebuilding. |
-| `SPRING_SECURITY_USER_ROLES` | `spring.security.user.roles` | Try `USER,ADMIN`: alice now gets 200 on the admin report, without any code change. Authorization data changed, authentication did not. |
+| `SPRING_SECURITY_USER_PASSWORD` | `spring.security.user.password` | Overrides the password. Set in compose, so it can change without rebuilding. |
+| `SPRING_SECURITY_USER_ROLES` | `spring.security.user.roles` | Try `USER,ADMIN`: Alice gets 200 on the report without a code change. Authorization data changed, authentication did not. |
 
-### Running locally
+### Run
 
 ```bash
 ./mvnw package               # Windows: mvnw.cmd package
 docker compose up --build
-curl -u alice:alice-password http://localhost:8080/api/user/profile     # 200
-curl -u alice:alice-password http://localhost:8080/api/admin/report     # 403
-docker compose down
-
-# add SPRING_SECURITY_USER_ROLES: USER,ADMIN under environment, then:
-docker compose up
-curl -u alice:alice-password http://localhost:8080/api/admin/report     # 200
 ```
 
-> **Production note**
->
-> Environment variables are better than a password in the image, but they are visible to anyone who can inspect the container. Module 30 uses Docker secrets and Vault.
+### Verify the container
+
+```bash
+curl -i -u alice:alice-password http://localhost:8080/api/admin/report     # 403, as in Chapter 3
+curl -i -u alice:alice-password http://localhost:8080/api/user/profile     # 200
+docker compose down
+```
+
+To see authorization data change from the outside, add `SPRING_SECURITY_USER_ROLES: USER,ADMIN` under `environment`, run `docker compose up` and call the report again: 200.
 
 > **Rebuild the jar first**
 >
 > `docker compose up --build` copies whatever jar is in `target/`. After a code change, run `./mvnw package` again, or the image runs the old code. Without a jar the build stops at the `COPY` step.
 
+> **Production note**
+>
+> Environment variables beat a password baked into the image, but anyone who can inspect the container can read them. Module 30 uses Docker secrets and Vault.
+
 ## 13. Testing Guide
 
-The project has 20 tests in four classes. Run them with `./mvnw test`. All requests build the HTTP Basic header by hand with the helper `BasicAuth`; `spring-security-test` arrives in 01.14.
+20 tests in four classes cover every row of the behaviour matrix. Run them with the Maven wrapper:
+
+```bash
+./mvnw test                  # Windows: mvnw.cmd test
+
+Tests run: 3,  Failures: 0 -- in AuthenticationVsAuthorizationApplicationTests
+Tests run: 11, Failures: 0 -- in AccessMatrixTests
+Tests run: 3,  Failures: 0 -- in RealServerStatusCodeTests
+Tests run: 3,  Failures: 0 -- in SecurityEventsTests
+```
+
+All requests build the HTTP Basic header by hand; `spring-security-test` arrives in 01.14.
 
 ```java
 public static String basic(String username, String password) {
@@ -1125,11 +1450,11 @@ public static String basic(String username, String password) {
 
 ### Unit tests
 
-There is no business logic to unit test: every decision in this tutorial is taken by Spring Security's filters, which only exist in a running application context. All tests are therefore integration tests. Isolated unit tests with Mockito appear once services contain logic.
+There is no business logic to unit test: every decision is taken by Spring Security's filters, which exist only in a running application context. All tests are integration tests. Isolated unit tests appear once services contain logic.
 
-### Integration tests: AuthenticationVsAuthorizationApplicationTests
+### Integration tests: the stored user
 
-Checks the authentication data: which user exists and which authorities it holds.
+**What are we verifying?** Which user exists and which authorities it holds. **Why does it matter?** Every row of the matrix depends on Alice having exactly `ROLE_USER`.
 
 ```java
 @Test
@@ -1142,24 +1467,17 @@ void aliceIsStoredWithRoleUserOnly() {
 }
 ```
 
-| Test | What it verifies |
+| Test | Verifies |
 | --- | --- |
-| `userComesFromApplicationProperties` | The user is `alice` and no password was generated. |
-| `aliceIsStoredWithRoleUserOnly` | Stored authorities are exactly `ROLE_USER` (no factor authority: that belongs to a login). |
+| `userComesFromApplicationProperties` | The user is `alice`; no password was generated. |
+| `aliceIsStoredWithRoleUserOnly` | Stored authorities are exactly `ROLE_USER`: no factor, that belongs to a login. |
 | `theGeneratedDefaultUserNoLongerExists` | Loading `user` throws `UsernameNotFoundException`. |
 
 ### Security tests: AccessMatrixTests
 
-One test per cell of the access matrix, through the real filters with MockMvc.
+**What are we verifying?** Status and headers for every caller on every endpoint, through the real filters with MockMvc. **Why does it matter?** A misordered or missing rule shows up as one failing cell.
 
 ```java
-@Test
-void aliceWithoutRoleAdminOnAdminEndpointGets403() throws Exception {
-    mockMvc.perform(get("/api/admin/report").header(HttpHeaders.AUTHORIZATION, alice()))
-            .andExpect(status().isForbidden())
-            .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
-}
-
 @Test
 void anonymousCallerOnAdminEndpointGets401Not403() throws Exception {
     mockMvc.perform(get("/api/admin/report"))
@@ -1168,23 +1486,23 @@ void anonymousCallerOnAdminEndpointGets401Not403() throws Exception {
 }
 ```
 
-| Test | Expected |
-| --- | --- |
-| `anonymousCallerMayCallPublicEndpointAndIsAnonymousUser` | 200, `anonymousUser`, `ROLE_ANONYMOUS` |
-| `aliceOnPublicEndpointIsAuthenticatedWithRoleUser` | 200, `alice`, `ROLE_USER` + `FACTOR_PASSWORD` |
-| `wrongPasswordFailsEvenOnPublicEndpointBecauseAuthenticationRunsFirst` | 401 |
-| `anonymousCallerOnAuthenticatedEndpointGets401` | 401 + `WWW-Authenticate` |
-| `aliceOnAuthenticatedEndpointGets200` | 200 |
-| `unknownUserGets401LikeAWrongPassword` | 401 |
-| `anonymousCallerOnUserEndpointGets401` | 401 |
-| `aliceWithRoleUserOnUserEndpointGets200` | 200 |
-| `anonymousCallerOnAdminEndpointGets401Not403` | 401 + `WWW-Authenticate` |
-| `aliceWithoutRoleAdminOnAdminEndpointGets403` | 403, no `WWW-Authenticate` |
-| `wrongPasswordOnAdminEndpointGets401BecauseAuthenticationFailsFirst` | 401 |
+| Matrix row | Test | Expected |
+| --- | --- | --- |
+| 1 | `anonymousCallerMayCallPublicEndpointAndIsAnonymousUser` | 200, `anonymousUser` |
+| 2 | `aliceOnPublicEndpointIsAuthenticatedWithRoleUser` | 200, `ROLE_USER` + `FACTOR_PASSWORD` |
+| 3 | `wrongPasswordFailsEvenOnPublicEndpointBecauseAuthenticationRunsFirst` | 401 |
+| 4 | `anonymousCallerOnAuthenticatedEndpointGets401` | 401 + `WWW-Authenticate` |
+| 5 | `aliceOnAuthenticatedEndpointGets200` | 200 |
+| 6 | `unknownUserGets401LikeAWrongPassword` | 401 |
+| 7 | `anonymousCallerOnUserEndpointGets401` | 401 |
+| 8 | `aliceWithRoleUserOnUserEndpointGets200` | 200 |
+| 9 | `anonymousCallerOnAdminEndpointGets401Not403` | 401 + `WWW-Authenticate` |
+| 10 | `aliceWithoutRoleAdminOnAdminEndpointGets403` | 403, no `WWW-Authenticate` |
+| 11 | `wrongPasswordOnAdminEndpointGets401BecauseAuthenticationFailsFirst` | 401 |
 
 ### Security tests: SecurityEventsTests
 
-`@RecordApplicationEvents` records every event published during a test; `OutputCaptureExtension` captures the log. Together they prove the *order* of the phases.
+**What are we verifying?** The *order* of the two questions, through the events and the log. **Why does it matter?** It proves that a failed login never reaches the rules, and that Alice is recognised before she is refused.
 
 ```java
 assertThat(events.stream()
@@ -1193,295 +1511,433 @@ assertThat(events.stream()
         .containsExactly("AuthenticationSuccessEvent", "AuthorizationDeniedEvent");
 ```
 
-| Test | What it verifies |
-| --- | --- |
-| `aliceOnAdminEndpointIsFirstAuthenticatedThenDenied` | Success event, then denied event, in that order. |
-| `wrongPasswordStopsAtAuthenticationAndNeverReachesAuthorization` | One bad-credentials event, no authorization event. |
-| `anonymousCallerIsDeniedByAuthorizationWithoutAnyAuthenticationAttempt` | No success event; one denied event for `anonymousUser`. |
+| Matrix row | Test | Verifies |
+| --- | --- | --- |
+| 10 | `aliceOnAdminEndpointIsFirstAuthenticatedThenDenied` | Success event, then denied event. |
+| 11 | `wrongPasswordStopsAtAuthenticationAndNeverReachesAuthorization` | One bad-credentials event, no access event. |
+| 9 | `anonymousCallerIsDeniedByAuthorizationWithoutAnyAuthenticationAttempt` | No success event; one denied event for `anonymousUser`. |
 
 ### Security tests: RealServerStatusCodeTests
 
-`@SpringBootTest(webEnvironment = RANDOM_PORT)` starts a real Tomcat; the JDK `HttpClient` calls it. Unlike MockMvc, a real server performs the error forward to `/error`, so these tests prove that the client really receives 401, 403 and 200, and that the 403 comes with Spring Boot's JSON error body.
+**What are we verifying?** The status the client really receives from a real Tomcat on a random port. **Why does it matter?** MockMvc does not perform the forward to `/error`; a real server does. These tests prove that the `/error` rule keeps the 403 honest.
 
-| Test | Expected |
-| --- | --- |
-| `anonymousCallerOnAdminEndpointGets401` | 401 |
-| `aliceOnAdminEndpointGets403WithJsonErrorBody` | 403, body contains `"status":403` |
-| `aliceOnUserEndpointGets200` | 200 |
+| Matrix row | Test | Expected |
+| --- | --- | --- |
+| 9 | `anonymousCallerOnAdminEndpointGets401` | 401 |
+| 10 | `aliceOnAdminEndpointGets403WithJsonErrorBody` | 403, body contains `"status":403` |
+| 8 | `aliceOnUserEndpointGets200` | 200 |
+
+Row 12 (browser redirect) is a manual test: see below.
+
+### Manual tests with curl
+
+Every row of Chapter 6 is a curl command. For row 12:
+
+```bash
+curl -i -H "Accept: text/html" http://localhost:8080/api/admin/report
+HTTP/1.1 302
+Location: /login
+```
+
+### Manual tests with Swagger
+
+Follow Chapter 10: log in as Alice and execute the four endpoints. Expect 200, 200, 200, 403.
 
 ### Manual tests with Postman
 
-Import `postman/collection.json` and `postman/environment.json` and select *Tutorial 01.02 - Local*. The environment already contains alice's credentials. Run the whole collection with the Collection Runner: each request has test scripts.
+Import `postman/collection.json` and `postman/environment.json` and select *Tutorial 01.02 - Local*. Run the collection with the Collection Runner; each request has test scripts.
 
-| # | Request | Expected |
-| --- | --- | --- |
-| 1 | `GET /api/public/whoami` anonymous | 200, `anonymousUser` |
-| 2 | `GET /api/public/whoami` as alice | 200, `ROLE_USER` |
-| 3 | `GET /api/public/whoami` wrong password | 401 |
-| 4 | `GET /api/hello` anonymous | 401 + `WWW-Authenticate` |
-| 5 | `GET /api/hello` as alice | 200 |
-| 6 | `GET /api/user/profile` as alice | 200 |
-| 7 | `GET /api/admin/report` anonymous | 401 |
-| 8 | `GET /api/admin/report` as alice | 403, no `WWW-Authenticate` |
-| 9 | `GET /api/admin/report` wrong password | 401 |
+| # | Request | Expected | Matrix row |
+| --- | --- | --- | --- |
+| 1 | `GET /api/public/whoami` anonymous | 200, `anonymousUser` | 1 |
+| 2 | `GET /api/public/whoami` as alice | 200, `ROLE_USER` | 2 |
+| 3 | `GET /api/public/whoami` wrong password | 401 | 3 |
+| 4 | `GET /api/hello` anonymous | 401 + `WWW-Authenticate` | 4 |
+| 5 | `GET /api/hello` as alice | 200 | 5 |
+| 6 | `GET /api/user/profile` as alice | 200 | 8 |
+| 7 | `GET /api/admin/report` anonymous | 401 | 9 |
+| 8 | `GET /api/admin/report` as alice | 403, no `WWW-Authenticate` | 10 |
+| 9 | `GET /api/admin/report` wrong password | 401 | 11 |
 
 > **Postman and cookies**
 >
-> Postman keeps the `JSESSIONID` cookie between requests. That does not affect this collection: an HTTP Basic login is not stored in the session, so every request is authenticated (or not) by its own `Authorization` header. If you log in through the form in a browser-like way, the session *does* remember you; clear the cookies before testing anonymous calls.
+> Postman keeps the `JSESSIONID` cookie, but an HTTP Basic login is not stored in the session, so every request is judged by its own header. Only a form login is remembered by the session; clear cookies before testing anonymous calls after one.
+
+## Part 5 · Produce
+
+What goes wrong in real projects, what changes in production, and how to talk about it in an interview.
 
 ## 14. Common Mistakes
 
-> **❌ Treating "logged in" as "allowed"**
+### 1 · Treating "logged in" as "allowed"
+
+> **❌ Wrong approach**
 >
-> Protecting admin functions with `authenticated()` only. Every customer can then call them. This is broken access control, OWASP A01.
+> ```java
+.requestMatchers("/api/admin/**").authenticated()
+```
+
+**Why it happens.** The default security of 01.01 "works", so nobody adds the second question. **Risk.** Every customer can call admin functions: broken access control, OWASP A01. This is the story of Chapter 1.
 
 > **✅ Correct approach**
 >
-> Give every endpoint an explicit rule that names the required role or authority, and test the "authenticated but not allowed" case for each one.
+> ```java
+.requestMatchers("/api/admin/**").hasRole("ADMIN")
+```
 
-> **❌ Returning 403 for a missing login (or 401 for a missing role)**
->
-> Clients and monitoring then draw the wrong conclusion: a 403 tells a client that logging in will not help; a 401 sends a user with a valid login back to the login page forever.
+**Verification.** A test with a logged-in user *without* the role expects 403 (`aliceWithoutRoleAdminOnAdminEndpointGets403`).
 
-> **✅ Correct approach**
->
-> Let `ExceptionTranslationFilter` decide. If you write your own entry point or access denied handler (01.12, 01.13), keep 401 for authentication and 403 for authorization.
+### 2 · Wrong rule order
 
-> **❌ Checking roles inside controllers**
+> **❌ Wrong approach**
 >
-> `if (!user.isAdmin()) return ResponseEntity.status(403)...` in every method. The one method where it is forgotten is the vulnerability.
+> ```java
+.requestMatchers("/api/**").authenticated()
+.requestMatchers("/api/admin/**").hasRole("ADMIN")   // never reached
+```
 
-> **✅ Correct approach**
->
-> Central rules in the `SecurityFilterChain` for URLs, method security for business rules (module 07). Controllers stay free of security code.
-
-> **❌ Wrong rule order**
->
-> `.requestMatchers("/api/**").authenticated()` before `.requestMatchers("/api/admin/**").hasRole("ADMIN")`. The first rule matches admin URLs too, so every logged-in user gets in.
+**Why it happens.** Rules are read like a list of independent statements, but the first match wins. **Risk.** The admin rule is dead code; every logged-in user gets in, and nothing warns you.
 
 > **✅ Correct approach**
 >
-> Specific matchers first, general ones later, `anyRequest()` last. Write a test for the most sensitive URL with a user who must be refused.
+> Specific matchers first, general ones later, `anyRequest()` last.
 
-> **❌ hasRole("ROLE_ADMIN") or roles=ROLE_USER**
->
-> Doubling the prefix: Spring rejects `roles("ROLE_USER")` at startup, and `hasRole("ROLE_ADMIN")` is rejected when the chain is built.
+**Verification.** The same 403 test fails with the wrong order and passes with the right one (Exercise 2).
 
-> **✅ Correct approach**
->
-> `hasRole("ADMIN")` with `roles("ADMIN")`, or `hasAuthority("ROLE_ADMIN")` when you want to spell out the full authority.
+### 3 · Swapping 401 and 403
 
-> **❌ isAuthenticated() to detect a real user**
+> **❌ Wrong approach**
 >
-> `AnonymousAuthenticationToken.isAuthenticated()` returns `true`.
+> ```java
+// in a hand-written handler
+if (user == null) response.setStatus(403);
+if (!user.isAdmin()) response.setStatus(401);
+```
 
-> **✅ Correct approach**
->
-> Use `AuthenticationTrustResolver.isAuthenticated(authentication)` or check for `AnonymousAuthenticationToken`, as `whoAmI()` does.
-
-> **❌ Protecting /error**
->
-> Real errors (403, 400, 500) are hidden behind a 401 whenever the error dispatch has no authentication.
+**Why it happens.** The name "401 Unauthorized" sounds like authorization. **Risk.** Clients draw the wrong conclusion: a 403 tells a client that logging in will not help; a 401 sends a logged-in user back to the login page forever. Monitoring sends alerts to the wrong team.
 
 > **✅ Correct approach**
 >
-> `requestMatchers("/error").permitAll()`. Spring Boot's error body contains no sensitive data by default (no stack trace, no message).
+> Let `ExceptionTranslationFilter` decide. If you customise the responses (01.12, 01.13), keep 401 for "who" and 403 for "what".
+
+**Verification.** Rows 9 and 10 of the matrix: same endpoint, 401 for anonymous, 403 for Alice.
+
+### 4 · Checking roles inside controllers
+
+> **❌ Wrong approach**
+>
+> ```java
+@GetMapping("/admin/report")
+public ResponseEntity<?> report(Authentication auth) {
+    if (!auth.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_ADMIN")))
+        return ResponseEntity.status(403).build();
+    ...
+}
+```
+
+**Why it happens.** It feels explicit and local. **Risk.** The one method where the check is forgotten is the vulnerability, and nothing lists which endpoints are protected.
+
+> **✅ Correct approach**
+>
+> Central URL rules in the `SecurityFilterChain`; business rules with method security (module 07). Controllers stay free of security code.
+
+**Verification.** A search for `ROLE_` in the `web` package finds nothing, and the access matrix tests still pass.
+
+### 5 · Doubling the ROLE_ prefix
+
+> **❌ Wrong approach**
+>
+> ```properties
+spring.security.user.roles=ROLE_USER
+.requestMatchers("/api/admin/**").hasRole("ROLE_ADMIN")
+```
+
+**Why it happens.** The authority is called `ROLE_USER`, so people write it in full everywhere. **Risk.** The application refuses to start: Spring rejects a role that already starts with `ROLE_`, and `hasRole` rejects the prefix too. Annoying in development, and a failed deployment if it reaches production.
+
+> **✅ Correct approach**
+>
+> `roles=USER` with `hasRole("USER")`, or `hasAuthority("ROLE_USER")` when you want the full string.
+
+**Verification.** The application starts and `whoami` shows `ROLE_USER`, not `ROLE_ROLE_USER`.
+
+### 6 · isAuthenticated() to detect a real login
+
+> **❌ Wrong approach**
+>
+> ```text
+if (authentication.isAuthenticated()) { showAccountMenu(); }
+```
+
+**Why it happens.** The method name promises exactly that. **Risk.** The anonymous token returns `true`; anonymous visitors see logged-in features.
+
+> **✅ Correct approach**
+>
+> ```text
+new AuthenticationTrustResolverImpl().isAuthenticated(authentication)
+// or: !(authentication instanceof AnonymousAuthenticationToken)
+```
+
+**Verification.** Row 1: `whoami` returns `"authenticated":false` for an anonymous caller.
+
+### 7 · Protecting /error
+
+> **❌ Wrong approach**
+>
+> No `/error` rule, so the error page falls under `anyRequest().authenticated()`.
+
+**Why it happens.** `/error` is invisible: no controller of ours maps it. **Risk.** Real errors (400, 403, 500) arrive as 401 whenever the error dispatch has no login. Debugging becomes guesswork.
+
+> **✅ Correct approach**
+>
+> `requestMatchers("/error").permitAll()`. Spring Boot's error body contains no stack trace or message by default.
+
+**Verification.** `RealServerStatusCodeTests` sees 403 with a JSON body; Exercise 6 shows the 401 without the rule.
 
 ## 15. Production Considerations
 
-### Scalability
+### Security risks and best practices
 
-Authorization rules on URLs are evaluated in memory, per request, with no shared state: they scale with the number of instances. The weak point is authentication data: a user defined in properties must be identical on every instance, and changing a role means redeploying. Real systems keep users and authorities in a database or an identity provider (modules 02, 08, 10).
+- **Deny by default.** End the rules with `anyRequest().authenticated()`, or `denyAll()` for an API where every path is listed.
+- **Least privilege.** Give each user the smallest set of authorities their job needs.
+- **Test the refusals.** A complete access matrix test is the only reliable defence against broken access control.
+- **403 can leak information.** It confirms that a resource exists. For per-object data (another customer's order) many APIs answer 404 instead (module 14).
+- **Privilege escalation.** Any endpoint that changes roles is itself an admin endpoint.
+- **Plain-text passwords.** Acceptable here only because this is a tutorial; 01.04 hashes them.
 
 ### Performance
 
-URL rules are cheap: a handful of path comparisons. Authentication is the expensive phase, especially with slow password hashes (01.04) and HTTP Basic, which re-authenticates on every request. Keep the rule list short and ordered so the common paths match early; avoid rules that call databases on every request without caching (module 06 caches permissions).
+URL rules are cheap: a handful of path comparisons per request. The expensive part is authentication, especially with slow password hashes (01.04) and HTTP Basic, which re-checks the password on every request. Keep the rule list short; never call a database inside a rule on every request without caching (module 06).
 
-### Monitoring
+### Scalability
 
-Count the two phases separately. Many `AuthenticationFailureBadCredentialsEvent`s from one IP mean brute force (module 12). Many `AuthorizationDeniedEvent`s from one *authenticated* user mean either a broken client or someone probing for endpoints they should not see. A spike of 401 after a release points to login; a spike of 403 points to a changed rule.
+Rules are evaluated in memory with no shared state, so they scale with the number of instances. HTTP Basic is stateless: any instance can serve any request. The weak point is the user data: a user defined in properties must be identical on every instance, and a role change means a redeploy. Real systems keep users and roles in a database or an identity provider (modules 02, 08, 10).
 
-### Logging
+### Observability, logging and monitoring
 
-Log the user name, the target and the outcome, never the credentials. The event logger of this tutorial is a minimal version; module 29 adds request ids, structured logging and persistence for audit trails.
+- **Log** the user name, the target (`METHOD /path`) and the outcome. **Never log** passwords, the `Authorization` header or tokens.
+- Count the two kinds of failure separately. Many login failures from one IP suggest brute force (module 12). Many access refusals for one logged-in user suggest a broken client or someone probing.
+- A spike of 401 after a release points to login; a spike of 403 points to a changed rule.
+- Spring Security's Micrometer integration records both checks as observations, so they show up in metrics and traces (module 29).
 
-### Observability
+### Containerization and cloud deployment
 
-Spring Security's Micrometer integration records observations for both phases, so authentication and authorization show up in metrics and traces with their outcome. Module 29 wires them into dashboards.
+The image runs as a non-root user and contains only a JRE and the jar (Chapter 12). Behind a load balancer or API gateway, keep TLS in front of HTTP Basic: the header is only Base64, not encryption (01.05). Do not let a gateway rewrite 401 and 403 into one generic error.
 
-### Security risks
+### Configuration and secrets
 
-- **Broken access control**: a missing or too-broad rule. The only reliable defence is a complete access matrix test.
-- **Information disclosure through 403**: a 403 confirms that a resource exists. For per-object access (another customer's order) many APIs answer 404 instead.
-- **Privilege escalation**: any endpoint that changes roles is itself an admin endpoint.
-- **Plain-text password in properties**: acceptable here only because it is a tutorial.
+Credentials and roles come from configuration, which makes them easy to override per environment (`SPRING_SECURITY_USER_*`) and easy to leak. Keep secrets out of the image and out of Git; use a secret store in production (module 30).
 
-### Best practices
+### Maintenance and upgrades
 
-- Deny by default: end the rule list with `anyRequest().authenticated()` or even `denyAll()`.
-- Principle of least privilege: give users the smallest set of authorities they need.
-- Keep authentication and authorization independently replaceable, as Spring Security does.
-- Test every "authenticated but not allowed" combination, not only the happy path.
+Spring Security 7 added factor authorities; code that compared authority lists exactly broke on upgrade. Prefer checks such as `hasRole` and `contains` over "exactly these authorities". Keep the access matrix tests: they are what tells you an upgrade changed behaviour.
 
 ## 16. Interview Preparation
 
-### Beginner questions
+### Beginner
 
 **1. What is the difference between authentication and authorization?**
 
-**Answer:** Authentication establishes who the caller is; authorization decides what that caller may do.
+**Short answer:** Authentication establishes who the caller is; authorization decides what that caller may do.
 
-**Explanation:** Authentication must come first: you cannot decide permissions for an unknown identity. In Spring Security, authentication filters run early in the chain, `AuthorizationFilter` runs last.
+**Explanation:** Authentication must come first: you cannot decide permissions for an unknown identity. In Spring Security the authentication filters run early in the chain and `AuthorizationFilter` runs last.
+
+**Real world:** Airport: passport control is authentication, the boarding pass is authorization.
 
 **2. What do 401 and 403 mean?**
 
-**Answer:** 401: authentication missing or failed. 403: authenticated, but not allowed.
+**Short answer:** 401: authentication missing or failed. 403: authenticated, but not allowed.
 
-**Explanation:** Despite its name, 401 Unauthorized is about authentication. It must carry a `WWW-Authenticate` header telling the client how to authenticate; 403 does not, because new credentials would not change the answer.
+**Explanation:** Despite its name, 401 Unauthorized is about authentication and carries `WWW-Authenticate`. 403 does not, because new credentials would not change the answer.
+
+**Real world:** Support triage: 401 goes to the identity team, 403 to whoever owns roles and rules.
 
 **3. What is a role in Spring Security?**
 
-**Answer:** An authority with the prefix `ROLE_`.
+**Short answer:** An authority whose name starts with `ROLE_`.
 
-**Explanation:** `roles("USER")` stores `ROLE_USER`; `hasRole("USER")` checks for `ROLE_USER`. `hasAuthority` checks the exact string.
+**Explanation:** `roles("USER")` stores `ROLE_USER`; `hasRole("USER")` checks it; `hasAuthority` checks the exact string.
 
-### Intermediate questions
+**Real world:** Roles describe job functions (support, manager); finer authorities such as `orders:refund` describe actions.
 
-**4. An anonymous user calls an admin-only endpoint. 401 or 403? Why?**
+### Intermediate
 
-**Answer:** 401.
+**4. An anonymous user calls an admin-only endpoint. 401 or 403?**
 
-**Explanation:** `AuthorizationFilter` denies and throws `AccessDeniedException`. `ExceptionTranslationFilter` sees an anonymous caller and starts authentication through the entry point instead of calling the access denied handler. Logging in might help, so 403 would be wrong.
+**Short answer:** 401.
+
+**Explanation:** `AuthorizationFilter` denies; `ExceptionTranslationFilter` sees an anonymous caller and starts authentication instead of calling the access denied handler. Logging in might help, so 403 would be wrong.
+
+**Real world:** An admin whose session expired should see the login page, not "forbidden".
 
 **5. Why does a wrong password fail on a permitAll() endpoint?**
 
-**Answer:** Authentication happens before authorization, and failed authentication ends the request.
+**Short answer:** Authentication runs before authorization, and a failed login ends the request.
 
-**Explanation:** `BasicAuthenticationFilter` calls the entry point on failure and does not continue the chain. Falling back to anonymous would hide expired or wrong credentials from the client.
+**Explanation:** `BasicAuthenticationFilter` calls the entry point and stops the chain. Falling back to anonymous would hide wrong or expired credentials.
 
-**6. What is AnonymousAuthenticationToken and why does it exist?**
+**Real world:** A mobile app with a rotated password must learn about it immediately, not keep showing public data.
 
-**Answer:** The `Authentication` of a caller without credentials: `anonymousUser` with `ROLE_ANONYMOUS`.
+**6. What is AnonymousAuthenticationToken for?**
 
-**Explanation:** It removes `null` checks and lets rules treat anonymous callers uniformly. Its `isAuthenticated()` returns `true`, so use `AuthenticationTrustResolver` to tell it apart.
+**Short answer:** It represents a caller without credentials: `anonymousUser` with `ROLE_ANONYMOUS`.
 
-**7. How are URL authorization rules evaluated?**
+**Explanation:** It removes `null` checks and lets rules treat everyone uniformly. Its `isAuthenticated()` returns `true`; use `AuthenticationTrustResolver` to tell it apart.
 
-**Answer:** In declaration order; the first matching rule decides.
+**Real world:** Auditing "anonymousUser was denied GET /api/admin/report" is more useful than a null.
 
-**Explanation:** `RequestMatcherDelegatingAuthorizationManager` walks the list. Specific matchers go first, `anyRequest()` last; Spring refuses rules after `anyRequest()`.
+### Senior
 
-### Senior questions
+**7. Where is the 401 vs 403 decision made, and how do you customise each?**
 
-**8. Where exactly is the 401 vs 403 decision made, and how would you customise each response?**
+**Short answer:** In `ExceptionTranslationFilter`; customise with an `AuthenticationEntryPoint` and an `AccessDeniedHandler`.
 
-**Answer:** In `ExceptionTranslationFilter`. Customise with an `AuthenticationEntryPoint` (401) and an `AccessDeniedHandler` (403).
+**Explanation:** `http.exceptionHandling(e -> e.authenticationEntryPoint(...).accessDeniedHandler(...))`. Login failures inside `BasicAuthenticationFilter` use the entry point configured on `httpBasic()`.
 
-**Explanation:** Configure them with `http.exceptionHandling(e -> e.authenticationEntryPoint(...).accessDeniedHandler(...))`. Authentication failures inside `BasicAuthenticationFilter` use the entry point configured on `httpBasic()`.
+**Real world:** APIs return RFC 9457 problem details for both, with different `type` values.
 
-**9. What is FACTOR_PASSWORD?**
+**8. What is FACTOR_PASSWORD?**
 
-**Answer:** A factor authority added by Spring Security 7 when a user authenticates with a password.
+**Short answer:** A factor authority that Spring Security 7 adds on a password login.
 
-**Explanation:** It records *how* the identity was proven, so authorization can require multiple factors (password and one-time token, for example). It belongs to the authentication result, not to the stored user.
+**Explanation:** It records how and when the identity was proven, so rules can require several factors. It belongs to the login, not to the stored user.
 
-**10. How do you audit denied requests?**
+**Real world:** "Changing the payout account needs password and one-time code" becomes one authorization rule.
 
-**Answer:** Register an `AuthorizationEventPublisher` and listen for `AuthorizationDeniedEvent`.
+**9. How do you audit refused requests?**
 
-**Explanation:** `SpringAuthorizationEventPublisher` publishes denials only. Authentication events come from Boot's `DefaultAuthenticationEventPublisher`. The authentication inside an authorization event is a lazy supplier: read it during the request.
+**Short answer:** Register an `AuthorizationEventPublisher` and listen for `AuthorizationDeniedEvent`.
 
-### Architect questions
+**Explanation:** `SpringAuthorizationEventPublisher` publishes denials only. Login events come from Boot's `DefaultAuthenticationEventPublisher`. Read the event's authentication during the request: it is a lazy supplier.
 
-**11. Why is it valuable that Spring Security keeps the two phases separate?**
+**Real world:** Compliance audits ask "who tried to access payroll and was refused?".
 
-**Answer:** Each can change without the other: switch from Basic to JWT or OAuth2 without touching rules, or change rules without touching login.
+### Architect
 
-**Explanation:** The only contract between them is the `Authentication` object and its authorities. That is also why identity providers (Keycloak, Entra ID) can own authentication while the application keeps authorization.
+**10. Why is it valuable that Spring Security keeps the two phases separate?**
 
-**12. URL rules, method security or domain checks: where does authorization belong?**
+**Short answer:** Each can change without the other.
 
-**Answer:** In layers: coarse URL rules at the edge, business rules on service methods, object-level checks (ownership) close to the data.
+**Explanation:** The only contract between them is the `Authentication` object and its authorities. Switch from Basic to JWT or OAuth2 without touching rules, or change rules without touching login.
 
-**Explanation:** URL rules cannot see "order 42 belongs to alice". Defence in depth means a missing URL rule is caught by the method rule and vice versa. Modules 05 to 07 build these layers.
+**Real world:** An identity provider (Keycloak, Entra ID) owns authentication; the application keeps authorization.
 
-**13. 403 or 404 for a resource the user may not access?**
+**11. URL rules, method security or domain checks: where does authorization belong?**
 
-**Answer:** It depends on whether the existence of the resource is itself sensitive.
+**Short answer:** In layers: coarse URL rules at the edge, business rules on service methods, ownership checks close to the data.
 
-**Explanation:** For admin features 403 is honest and helps support. For per-object data in multi-tenant systems, 404 avoids leaking which ids exist (module 14).
+**Explanation:** URL rules cannot see "order 42 belongs to Alice". Defence in depth means one layer catches what another misses (modules 05 to 07).
+
+**Real world:** A new endpoint added without a URL rule is still protected by the service method's rule.
+
+**12. 403 or 404 for a resource the caller may not see?**
+
+**Short answer:** It depends on whether the existence of the resource is sensitive.
+
+**Explanation:** For admin features 403 is honest and helps support. For per-object data in multi-tenant systems, 404 avoids revealing which ids exist (module 14).
+
+**Real world:** GitHub answers 404 for private repositories you cannot see.
+
+## Part 6 · Practice
+
+Change the project, break it, fix it, extend it. Then look back and ahead.
 
 ## 17. Hands-On Exercises
 
-### Exercise 1 · Make alice an admin
+Each exercise starts from the finished project. Run `./mvnw test` before and after.
 
-Change `spring.security.user.roles` to `USER,ADMIN`. Which cells of the access matrix change? Which tests fail? Notice that you changed authorization data without touching authentication.
+#### Exercise 1 · Make Alice a manager (Modify)
 
-### Exercise 2 · Break the rule order
+**Goal.** Change authorization data without touching authentication.
 
-Add `.requestMatchers("/api/**").authenticated()` right after the `/api/public/**` rule. Predict the status of alice on `/api/admin/report`, then run the tests. Which test catches the mistake?
+**Hints.** One property. Which matrix rows depend on roles?
 
-### Exercise 3 · hasAuthority
+**Expected result.** Alice gets 200 on the report. Every test that expects her to be refused there, or stored with `ROLE_USER` only, fails: four tests.
 
-Replace `hasRole("USER")` with `hasAuthority("ROLE_USER")`, then with `hasAuthority("USER")`. Explain each result.
+#### Exercise 2 · Break the rule order (Break)
 
-### Exercise 4 · Require the password factor
+**Goal.** See a dead rule.
 
-Change the user rule to `.requestMatchers("/api/user/**").hasAllAuthorities("ROLE_USER", "FACTOR_PASSWORD")`. Does alice still get in? What would a login without a password (for example a one-time token, module 24) need?
+**Hints.** Add `.requestMatchers("/api/**").authenticated()` right after the `/api/public/**` rule. Predict Alice's status on the report before running anything.
 
-### Exercise 5 · Log granted decisions
+**Expected result.** Alice gets 200 on the report; `aliceWithoutRoleAdminOnAdminEndpointGets403` fails.
 
-Listen for `AuthorizationGrantedEvent` in `SecurityEventLogger`. Why does nothing appear? Look at `SpringAuthorizationEventPublisher` and find out how to publish granted events too. Why is that off by default?
+#### Exercise 3 · hasRole versus hasAuthority (Modify)
 
-### Exercise 6 · Remove /error from the rules
+**Goal.** Understand the prefix.
 
-Delete the `/error` rule and call the admin report as alice with curl. Then send `POST /api/hello` as alice. Explain why the first stays 403 while the second becomes 401 (hint: which filter rejects the POST, and was alice authenticated at that moment?).
+**Hints.** Replace `hasRole("USER")` with `hasAuthority("ROLE_USER")`, then with `hasAuthority("USER")`.
 
-## 18. Further Reading
+**Expected result.** The first behaves identically; the second refuses Alice with 403.
 
-### Official Spring documentation
+#### Exercise 4 · Require the password factor (Extend)
 
-- Authentication architecture: [docs.spring.io/spring-security/reference/servlet/authentication/architecture.html](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)
-- Authorization architecture: [docs.spring.io/spring-security/reference/servlet/authorization/architecture.html](https://docs.spring.io/spring-security/reference/servlet/authorization/architecture.html)
-- Authorize HttpServletRequests: [docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html](https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html)
-- Handling security exceptions (ExceptionTranslationFilter): [docs.spring.io/spring-security/reference/servlet/architecture.html](https://docs.spring.io/spring-security/reference/servlet/architecture.html)
-- Anonymous authentication: [docs.spring.io/spring-security/reference/servlet/authentication/anonymous.html](https://docs.spring.io/spring-security/reference/servlet/authentication/anonymous.html)
-- Authorization events: [docs.spring.io/spring-security/reference/servlet/authorization/events.html](https://docs.spring.io/spring-security/reference/servlet/authorization/events.html)
-- Multi-factor authentication: [docs.spring.io/spring-security/reference/servlet/authentication/mfa.html](https://docs.spring.io/spring-security/reference/servlet/authentication/mfa.html)
+**Goal.** Use a factor authority in a rule.
 
-### OWASP references
+**Hints.** `.requestMatchers("/api/user/**").hasAllAuthorities("ROLE_USER", "FACTOR_PASSWORD")`.
 
-- OWASP Top 10, A01 Broken Access Control: [owasp.org/Top10/A01_2021-Broken_Access_Control](https://owasp.org/Top10/A01_2021-Broken_Access_Control/)
-- OWASP Authorization Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
-- OWASP Authentication Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+**Expected result.** Alice still gets 200, because she logged in with a password. Think about what a login with a one-time token (module 24) would lack.
 
-### RFC references
+#### Exercise 5 · Log granted decisions (Extend)
 
-- RFC 9110 - HTTP Semantics: 401 Unauthorized, 403 Forbidden and the `WWW-Authenticate` header
-- RFC 7617 - The 'Basic' HTTP Authentication Scheme
+**Goal.** See why "allowed" is not published by default.
 
-### In this series
+**Hints.** Listen for `AuthorizationGrantedEvent` in `SecurityEventLogger`. Nothing appears. Look at `SpringAuthorizationEventPublisher.setShouldPublishResult(...)`.
 
-01.01 Default Security · 01.03 InMemoryUserDetailsManager · 01.06 SecurityFilterChain · 01.09 SecurityContext · 01.11 Roles · 01.12 AuthenticationEntryPoint · 01.13 AccessDeniedHandler · 05 Role Based Authorization · 07 Method Level Security · 13 Multi-Factor Authentication · 29 Security Auditing
+**Expected result.** A granted line for every allowed request, including Swagger's many calls. You will understand why it is off by default.
 
-## 19. Summary
+#### Exercise 6 · Remove /error from the rules (Break)
+
+**Goal.** See an error status disappear behind a 401.
+
+**Hints.** Delete the `/error` rule. Call the admin report as Alice, then send `curl -i -u alice:alice-password -X POST http://localhost:8080/api/hello`.
+
+**Expected result.** The report stays 403; the `POST` becomes 401 instead of 403.
+
+#### Exercise 7 · Fix a broken configuration (Fix)
+
+**Goal.** Find three mistakes.
+
+```text
+.authorizeHttpRequests(auth -> auth
+    .requestMatchers("/api/**").authenticated()
+    .requestMatchers("/api/admin/**").hasRole("ROLE_ADMIN")
+    .requestMatchers("/api/public/**").permitAll()
+    .anyRequest().authenticated())
+```
+
+**Hints.** Rule order, prefix, and what happens to the public page.
+
+**Expected result.** After the fix, all 20 tests pass.
+
+### Solutions
+
+1. `spring.security.user.roles=USER,ADMIN`. Row 10 changes from 403 to 200. The failing tests are `aliceWithoutRoleAdminOnAdminEndpointGets403`, `aliceOnAdminEndpointGets403WithJsonErrorBody`, `aliceOnAdminEndpointIsFirstAuthenticatedThenDenied` and `aliceIsStoredWithRoleUserOnly`. No authentication test fails.
+2. The first matching rule for `/api/admin/report` is now `/api/**`, which accepts any login. The admin rule is never reached.
+3. `hasAuthority` does not add a prefix; Alice holds `ROLE_USER`, not `USER`.
+4. Alice holds both authorities. A login without a password would lack `FACTOR_PASSWORD` and get 403, which is exactly how "require a second factor" works.
+5. `new SpringAuthorizationEventPublisher(publisher)` plus `setShouldPublishResult(result -> true)`. Off by default because nearly every request is granted, which floods the log.
+6. `CsrfFilter` rejects the `POST` before `BasicAuthenticationFilter` runs, so no login is stored yet. The error dispatch to `/error` is anonymous, hits `anyRequest().authenticated()`, and the 403 becomes a 401. For the report, Alice was already authenticated, and HTTP Basic keeps that for the error dispatch.
+7. Move `/api/public/**` and `/api/admin/**` above `/api/**` (or remove `/api/**`), use `hasRole("ADMIN")`, and add `/error` and `/api/user/**` as in step 4. With the original order the public page needs a login and the admin rule is dead.
+
+## 18. Summary
 
 ### What was learned
 
-Security asks two questions in a fixed order. Authentication filters answer *who are you?* and leave an `Authentication` in the security context: alice with `ROLE_USER` and `FACTOR_PASSWORD`, or `anonymousUser`. The `AuthorizationFilter` answers *what may you do?* by matching the request against ordered rules. `ExceptionTranslationFilter` turns a denial into 401 for anonymous callers and 403 for known ones; failed credentials end in 401 before authorization even starts. Events and tests made each step visible.
+In Chapter 1, Alice read the sales report because the application only asked "who are you?". Now it asks both questions, in order. Authentication filters prove the caller's identity and leave an `Authentication` behind: Alice with `ROLE_USER` and `FACTOR_PASSWORD`, or `anonymousUser`. The `AuthorizationFilter` compares that identity with ordered rules. `ExceptionTranslationFilter` turns a refusal into 401 for an anonymous caller and 403 for a known one, and a failed login ends in 401 before any rule is read. Events made both questions visible, and tests pin down every cell of the matrix. Alice can still do her job; the report is closed to her.
 
 ### Key takeaways
 
-- 401 = authentication problem, 403 = authorization problem.
-- An anonymous caller denied by a rule gets 401, because logging in might help.
-- Wrong credentials fail everywhere, even on `permitAll()` endpoints.
+- 401 is a "who" problem, 403 is a "what" problem.
+- An anonymous caller refused by a rule gets 401, because logging in might help.
+- Wrong credentials fail everywhere, even on `permitAll()` pages.
 - Roles are authorities with the `ROLE_` prefix; Spring Security 7 adds factor authorities on login.
-- Rules are ordered, first match wins; deny by default.
-- Permit `/error`, so status codes stay honest.
+- Rules are ordered and the first match wins. Deny by default.
+- Permit `/error` so status codes stay honest.
+- Test the refusals, not only the happy path.
 
 ### Important classes
 
-`Authentication`, `AnonymousAuthenticationToken`, `UsernamePasswordAuthenticationToken`, `GrantedAuthority`, `SecurityFilterChain`, `HttpSecurity`, `AuthorizationFilter`, `AuthorizationManager`, `ExceptionTranslationFilter`, `AuthenticationEntryPoint`, `AccessDeniedHandler`, `AccessDeniedException`, `AuthenticationException`, `SpringAuthorizationEventPublisher`.
+`Authentication`, `AnonymousAuthenticationToken`, `UsernamePasswordAuthenticationToken`, `GrantedAuthority`, `FactorGrantedAuthority`, `SecurityFilterChain`, `HttpSecurity`, `AuthorizationFilter`, `AuthorizationManager`, `ExceptionTranslationFilter`, `AuthenticationEntryPoint`, `AccessDeniedHandler`, `AuthenticationTrustResolver`, `SpringAuthorizationEventPublisher`.
 
 ### Important annotations
 
@@ -1489,19 +1945,51 @@ Security asks two questions in a fixed order. Authentication filters answer *who
 
 ### Important design patterns
 
-- **Separation of concerns**: authentication and authorization communicate only through the `Authentication` object.
-- **Chain of Responsibility**: filters, and the ordered list of request matchers.
-- **Strategy**: `AuthorizationManager`, `AuthenticationEntryPoint` and `AccessDeniedHandler` are exchangeable.
-- **Null Object**: `AnonymousAuthenticationToken` instead of `null`.
-- **Observer**: security events and `@EventListener`.
+- **Separation of concerns.** The two questions communicate only through the `Authentication` object.
+- **Chain of Responsibility.** The filters, and the ordered list of rules.
+- **Strategy.** `AuthorizationManager`, `AuthenticationEntryPoint` and `AccessDeniedHandler` are exchangeable.
+- **Null Object.** `AnonymousAuthenticationToken` instead of `null`.
+- **Observer.** Security events and `@EventListener`.
+
+## 19. Further Reading
+
+### Spring Security and Spring Boot documentation
+
+- Authentication architecture: [docs.spring.io/spring-security/reference/servlet/authentication/architecture.html](https://docs.spring.io/spring-security/reference/servlet/authentication/architecture.html)
+- Authorization architecture: [docs.spring.io/spring-security/reference/servlet/authorization/architecture.html](https://docs.spring.io/spring-security/reference/servlet/authorization/architecture.html)
+- Authorize HttpServletRequests: [docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html](https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html)
+- Handling security exceptions: [docs.spring.io/spring-security/reference/servlet/architecture.html#servlet-exceptiontranslationfilter](https://docs.spring.io/spring-security/reference/servlet/architecture.html#servlet-exceptiontranslationfilter)
+- Anonymous authentication: [docs.spring.io/spring-security/reference/servlet/authentication/anonymous.html](https://docs.spring.io/spring-security/reference/servlet/authentication/anonymous.html)
+- Authorization events: [docs.spring.io/spring-security/reference/servlet/authorization/events.html](https://docs.spring.io/spring-security/reference/servlet/authorization/events.html)
+- Authentication events: [docs.spring.io/spring-security/reference/servlet/authentication/events.html](https://docs.spring.io/spring-security/reference/servlet/authentication/events.html)
+- Multi-factor authentication: [docs.spring.io/spring-security/reference/servlet/authentication/mfa.html](https://docs.spring.io/spring-security/reference/servlet/authentication/mfa.html)
+- Spring Boot security properties: [docs.spring.io/spring-boot/reference/web/spring-security.html](https://docs.spring.io/spring-boot/reference/web/spring-security.html)
+
+### OWASP
+
+- Top 10, A01 Broken Access Control: [owasp.org/Top10/A01_2021-Broken_Access_Control](https://owasp.org/Top10/A01_2021-Broken_Access_Control/)
+- Authorization Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
+- Authentication Cheat Sheet: [cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- ASVS, V8 Authorization: [owasp.org/www-project-application-security-verification-standard](https://owasp.org/www-project-application-security-verification-standard/)
+
+### RFCs
+
+- RFC 9110 HTTP Semantics, 401 and 403: [rfc-editor.org/rfc/rfc9110#name-401-unauthorized](https://www.rfc-editor.org/rfc/rfc9110#name-401-unauthorized)
+- RFC 7617 The 'Basic' HTTP Authentication Scheme: [rfc-editor.org/rfc/rfc7617](https://www.rfc-editor.org/rfc/rfc7617)
+
+### In this series
+
+01.01 Default Security · 01.03 InMemoryUserDetailsManager · 01.06 SecurityFilterChain · 01.09 SecurityContext · 01.11 Roles · 01.12 AuthenticationEntryPoint · 01.13 AccessDeniedHandler · 05 Role Based Authorization · 07 Method Level Security · 13 Multi-Factor Authentication · 29 Security Auditing
 
 ## 20. Next Tutorial
 
-## 01.03 InMemoryUserDetailsManager
+### 01.03 InMemoryUserDetailsManager
 
-This tutorial had exactly one user, which is why nobody could ever reach the admin report. The `spring.security.user.*` properties cannot describe more.
+**The open problem.** The sales report is now safe, but nobody can read it. Bob, the manager from Chapter 1, does not exist: `spring.security.user.*` describes exactly one user.
 
-Tutorial 01.03 defines users in code with an `InMemoryUserDetailsManager` bean: alice the user and an administrator, each with their own roles. You will see Spring Boot back off completely (no more `spring.security.user.*`), fill the empty cell of the access matrix with a 200 for the admin, and learn the `UserDetails` and `User` builder that every later user store (database, LDAP) also produces.
+**What 01.03 does.** It defines users in code with an `InMemoryUserDetailsManager` bean: Alice the support agent and Bob the manager, each with their own roles. Spring Boot's single-user configuration backs off completely, and the empty cell of our matrix fills with a 200 for Bob.
+
+**How it builds on this tutorial.** The access rules stay exactly as they are. Only the authentication data changes, which is the separation you just learned, now used in practice. You will also meet `UserDetails` and the `User` builder, which every later user store (database, LDAP) produces.
 
 ```mermaid
 flowchart TB
@@ -1511,116 +1999,192 @@ flowchart TB
 
 *Figure 20.1 - The road ahead in module 01.*
 
+> **Teaser**
+>
+> Bob joins the team on Monday. How do you give him a login and the manager role without touching a single access rule, and without two people sharing one password in a properties file?
+
 ## Appendix A: Annotation Reference
 
-Every annotation used in this tutorial. Security itself is configured with a `@Bean`, not with security annotations; method security annotations such as `@PreAuthorize` arrive in module 07.
+Every annotation used in this project. Security itself is configured with a `@Bean`; method security annotations such as `@PreAuthorize` arrive in module 07.
 
-### @SpringBootApplication
+#### @SpringBootApplication
 
-**Purpose.** Component scanning plus auto-configuration. **Lifecycle.** Processed at startup; auto-configuration runs after our beans, so the default chain backs off when `SecurityConfig` defines one. **Example.** `AuthenticationVsAuthorizationApplication`. **Common mistake.** Placing it in a sub-package so `config` is not scanned and the default chain stays active. **Related.** `@EnableAutoConfiguration`.
+- **Purpose:** Component scanning plus auto-configuration.
+- **Lifecycle:** Processed at startup; auto-configuration runs after our beans, so the default chain backs off when `SecurityConfig` defines one.
+- **Example:** `AuthenticationVsAuthorizationApplication`
+- **Common mistake:** Placing it in a sub-package, so `config` is not scanned and the default chain stays active.
+- **Related:** `@EnableAutoConfiguration`, `@ComponentScan`
 
-### @Configuration
+#### @Configuration
 
-**Purpose.** Declares a class that contributes beans. **Lifecycle.** Parsed at startup; `@Bean` methods are proxied to return singletons. **Example.** `SecurityConfig`, `SecurityEventsConfig`, `OpenApiConfig`. **Common mistake.** Adding `@EnableWebSecurity` out of habit: Spring Boot already enables web security. **Related.** `@Bean`.
+- **Purpose:** Declares a class that contributes beans.
+- **Lifecycle:** Parsed at startup; `@Bean` methods are proxied to return singletons.
+- **Example:** `SecurityConfig`, `SecurityEventsConfig`, `OpenApiConfig`
+- **Common mistake:** Adding `@EnableWebSecurity` out of habit: Spring Boot already enables it.
+- **Related:** `@Bean`, `@EnableWebSecurity`
 
-### @Bean
+#### @Bean
 
-**Purpose.** Registers the method's return value as a bean. **Lifecycle.** Called once at startup (singleton). **Example.** `securityFilterChain(HttpSecurity)`, `authorizationEventPublisher(...)`. **Common mistake.** Defining two `SecurityFilterChain` beans without `securityMatcher` and `@Order` (module 20). **Related.** `@Configuration`, `@Order`.
+- **Purpose:** Registers the method's return value as a bean.
+- **Lifecycle:** Called once at startup (singleton).
+- **Example:** `securityFilterChain(HttpSecurity)`, `authorizationEventPublisher(...)`
+- **Common mistake:** Two `SecurityFilterChain` beans without `securityMatcher` and `@Order` (module 20).
+- **Related:** `@Configuration`, `@Order`
 
-### @Component
+#### @Component
 
-**Purpose.** Marks a class for component scanning. **Lifecycle.** Singleton created at startup. **Example.** `SecurityEventLogger`. **Common mistake.** Forgetting it on a listener class: the `@EventListener` methods are then never registered. **Related.** `@Service`, `@Repository`.
+- **Purpose:** Marks a class for component scanning.
+- **Lifecycle:** Singleton created at startup.
+- **Example:** `SecurityEventLogger`
+- **Common mistake:** Forgetting it on a listener class: its `@EventListener` methods are never registered.
+- **Related:** `@Service`, `@Repository`
 
-### @EventListener
+#### @EventListener
 
-**Purpose.** Registers a method as a listener for the event type of its parameter. **Lifecycle.** Called synchronously on the publishing thread. **Example.** `onAuthorizationDenied(AuthorizationDeniedEvent<?>)`. **Common mistake.** Expecting authorization events without an `AuthorizationEventPublisher` bean. **Related.** `@TransactionalEventListener`, `@Async`.
+- **Purpose:** Registers a method as a listener for the event type of its parameter.
+- **Lifecycle:** Called synchronously on the publishing thread.
+- **Example:** `onAuthorizationDenied(AuthorizationDeniedEvent<?> event)`
+- **Common mistake:** Expecting access events without an `AuthorizationEventPublisher` bean.
+- **Related:** `@TransactionalEventListener`, `@Async`
 
-### @RestController, @RequestMapping, @GetMapping
+#### @RestController, @RequestMapping, @GetMapping
 
-**Purpose.** JSON controller, common path prefix, `GET` mappings. **Lifecycle.** Registered at startup; invoked only after the security filters allowed the request. **Example.** `AccessController`. **Common mistake.** A path in the controller that no security rule anticipated, so it silently falls into `anyRequest()`. **Related.** `@PostMapping`.
+- **Purpose:** JSON controller, common path prefix, `GET` mappings.
+- **Lifecycle:** Registered at startup; invoked only after the security filters allowed the request.
+- **Example:** `AccessController`
+- **Common mistake:** A new path that no rule anticipated silently falls into `anyRequest()`.
+- **Related:** `@PostMapping`, `@PathVariable`
 
-### @OpenAPIDefinition, @Info, @SecurityScheme, @SecurityRequirement
+#### @OpenAPIDefinition, @SecurityScheme, @Tag, @Operation, @ApiResponse
 
-**Purpose.** Swagger metadata and the HTTP Basic scheme. **Lifecycle.** Read by springdoc when the document is built. **Example.** `OpenApiConfig`. **Common mistake.** Believing they secure anything. **Related.** `@Tag`.
+- **Purpose:** Swagger metadata, the HTTP Basic scheme, and per-endpoint documentation.
+- **Lifecycle:** Read by springdoc when the OpenAPI document is built.
+- **Example:** `@ApiResponse(responseCode = "403", description = "Authenticated, but without ROLE_ADMIN")`
+- **Common mistake:** Believing they secure anything; documenting 401 and 403 with the same text.
+- **Related:** `@SecurityRequirement`, `@Parameter`
 
-### @Tag, @Operation, @ApiResponse
+#### @SpringBootTest
 
-**Purpose.** Group and document endpoints and their status codes. **Example.** `@ApiResponse(responseCode = "403", description = "Authenticated, but without ROLE_ADMIN")`. **Common mistake.** Documenting 401 and 403 with the same text. **Related.** `@Parameter`.
+- **Purpose:** Starts the full context; with `webEnvironment = RANDOM_PORT` also a real server.
+- **Lifecycle:** Contexts are cached across test classes with the same configuration.
+- **Example:** All four test classes.
+- **Common mistake:** Hard-coding port 8080.
+- **Related:** `@LocalServerPort`, `@WebMvcTest`
 
-### @SpringBootTest
+#### @AutoConfigureMockMvc
 
-**Purpose.** Starts the full context; with `webEnvironment = RANDOM_PORT` also a real server. **Lifecycle.** Contexts are cached across test classes with the same configuration; `RANDOM_PORT` creates a separate one. **Example.** All test classes. **Common mistake.** Hard-coding port 8080 in tests. **Related.** `@LocalServerPort`.
+- **Purpose:** Injects a `MockMvc` wired with the security filters.
+- **Lifecycle:** Created with the test context.
+- **Example:** `AccessMatrixTests`
+- **Common mistake:** Expecting the forward to `/error`; MockMvc does not perform it. In Boot 4 the package is `org.springframework.boot.webmvc.test.autoconfigure`.
+- **Related:** `@WebMvcTest`
 
-### @AutoConfigureMockMvc
+#### @RecordApplicationEvents
 
-**Purpose.** `MockMvc` wired with the security filters. **Example.** `AccessMatrixTests`. **Common mistake.** Expecting it to perform the `/error` forward; it does not. Package in Boot 4: `org.springframework.boot.webmvc.test.autoconfigure`. **Related.** `@WebMvcTest`.
+- **Purpose:** Records application events published during each test into an injectable `ApplicationEvents`.
+- **Lifecycle:** Cleared before every test method.
+- **Example:** `SecurityEventsTests`
+- **Common mistake:** Asserting on events published on another thread.
+- **Related:** `ApplicationEvents`
 
-### @RecordApplicationEvents
+#### @ExtendWith(OutputCaptureExtension.class)
 
-**Purpose.** Records all application events published during each test into an injectable `ApplicationEvents`. **Lifecycle.** Cleared before every test method. **Example.** `SecurityEventsTests`. **Common mistake.** Asserting on events published on another thread. **Related.** `ApplicationEvents`.
+- **Purpose:** Captures console and log output as a `CapturedOutput` parameter.
+- **Lifecycle:** Per test method.
+- **Example:** Checking the `AUTHORIZATION denied` line.
+- **Common mistake:** Asserting on output whose log level is switched off.
+- **Related:** `CapturedOutput`
 
-### @ExtendWith(OutputCaptureExtension.class)
+#### @LocalServerPort, @Autowired, @Test
 
-**Purpose.** Captures `System.out` and `System.err`, including log output, as a `CapturedOutput` parameter. **Example.** Checking the "AUTHORIZATION denied" log line. **Common mistake.** Asserting on output whose log level is switched off. **Related.** `CapturedOutput`.
-
-### @LocalServerPort, @Autowired, @Test
-
-**Purpose.** Inject the random server port; inject beans; mark JUnit 5 tests. **Common mistake.** Importing `org.junit.Test` (JUnit 4). **Related.** `@BeforeEach`.
+- **Purpose:** Inject the random server port; inject beans; mark JUnit 5 tests.
+- **Lifecycle:** Resolved when the test instance is prepared.
+- **Example:** `RealServerStatusCodeTests`
+- **Common mistake:** Importing `org.junit.Test` (JUnit 4).
+- **Related:** `@BeforeEach`
 
 ## Appendix B: Class Reference
 
-### Authentication
+#### Authentication
 
-**Purpose.** The result of phase 1, the input of phase 2. **Methods.** `getName()`, `getPrincipal()`, `getAuthorities()`, `isAuthenticated()`, `getCredentials()`. **Relationships.** Produced by `AuthenticationManager`, stored in `SecurityContext`, read by `AuthorizationManager`. **Usage.** `whoAmI()` describes it.
+- **Purpose:** The answer to "who are you?" and the input to "what may you do?".
+- **Methods:** `getName()`, `getPrincipal()`, `getAuthorities()`, `isAuthenticated()`, `getCredentials()`
+- **Relationships:** Produced by `AuthenticationManager`, stored in the `SecurityContext`, read by `AuthorizationManager`.
+- **Usage:** `SecurityContextHolder.getContext().getAuthentication().getName()` in `whoAmI()`.
 
-### AnonymousAuthenticationToken
+#### AnonymousAuthenticationToken
 
-**Purpose.** The `Authentication` of a caller without credentials. **Methods.** As `Authentication`; `getName()` returns `anonymousUser`. **Relationships.** Created by `AnonymousAuthenticationFilter`; recognised by `AuthenticationTrustResolver.isAnonymous()`. **Usage.** Decides 401 vs 403 in `ExceptionTranslationFilter`.
+- **Purpose:** The identity of a caller without credentials.
+- **Methods:** As `Authentication`; `getName()` returns `anonymousUser`.
+- **Relationships:** Created by `AnonymousAuthenticationFilter`; recognised by `AuthenticationTrustResolver.isAnonymous()`.
+- **Usage:** `authentication instanceof AnonymousAuthenticationToken`
 
-### UsernamePasswordAuthenticationToken
+#### UsernamePasswordAuthenticationToken
 
-**Purpose.** Request and result of a user name and password login. **Methods.** `unauthenticated(...)`, `authenticated(...)`. **Relationships.** Built by `BasicAuthenticationConverter`, returned by `DaoAuthenticationProvider`. **Usage.** The `type` alice sees in `whoami`.
+- **Purpose:** Request and result of a user name and password login.
+- **Methods:** `unauthenticated(principal, credentials)`, `authenticated(principal, credentials, authorities)`
+- **Relationships:** Built by `BasicAuthenticationConverter`, returned by `DaoAuthenticationProvider`.
+- **Usage:** The `type` Alice sees in `whoami`.
 
-### GrantedAuthority, SimpleGrantedAuthority, FactorGrantedAuthority
+#### GrantedAuthority, SimpleGrantedAuthority, FactorGrantedAuthority
 
-**Purpose.** A permission string. **Methods.** `getAuthority()`. **Relationships.** Held by `UserDetails` and `Authentication`; compared by `AuthorityAuthorizationManager`. `FactorGrantedAuthority` (Spring Security 7) also records when the factor was issued. **Usage.** `ROLE_USER`, `FACTOR_PASSWORD`.
+- **Purpose:** A permission string; the factor variant also records when the factor was proven.
+- **Methods:** `getAuthority()`; `FactorGrantedAuthority.getIssuedAt()`
+- **Relationships:** Held by `UserDetails` and `Authentication`; compared by `AuthorityAuthorizationManager`.
+- **Usage:** `new SimpleGrantedAuthority("ROLE_USER")`
 
-### SecurityFilterChain / HttpSecurity
+#### SecurityFilterChain, HttpSecurity
 
-**Purpose.** The ordered filter list and its builder. **Methods.** `authorizeHttpRequests(...)`, `httpBasic(...)`, `formLogin(...)`, `build()`. **Relationships.** Our bean replaces Boot's default. **Usage.** `SecurityConfig`; in depth in 01.06.
+- **Purpose:** The ordered list of security filters, and its builder.
+- **Methods:** `authorizeHttpRequests(...)`, `httpBasic(...)`, `formLogin(...)`, `exceptionHandling(...)`, `build()`
+- **Relationships:** Our bean replaces Spring Boot's default; used by `FilterChainProxy`.
+- **Usage:** `SecurityConfig`; in depth in 01.06.
 
-### AuthorizationFilter
+#### AuthorizationFilter
 
-**Purpose.** Phase 2: grants or denies the request. **Methods.** `doFilter(...)`, `setAuthorizationEventPublisher(...)`. **Relationships.** Uses an `AuthorizationManager<HttpServletRequest>`; throws `AuthorizationDeniedException`. **Usage.** Configured by `authorizeHttpRequests`.
+- **Purpose:** Answers "what may you do?" for every request.
+- **Methods:** `doFilter(...)`, `setAuthorizationEventPublisher(...)`
+- **Relationships:** Uses an `AuthorizationManager<HttpServletRequest>`; throws `AuthorizationDeniedException`.
+- **Usage:** Configured by `authorizeHttpRequests(...)`.
 
-### AuthorizationManager and its implementations
+#### AuthorizationManager and its implementations
 
-**Purpose.** Decides access. **Methods.** `authorize(Supplier<Authentication>, T)`, returning an `AuthorizationResult`. **Implementations.** `RequestMatcherDelegatingAuthorizationManager` (the ordered rules), `AuthorityAuthorizationManager` (`hasRole`, `hasAuthority`), `AuthenticatedAuthorizationManager` (`authenticated()`), and a constant manager for `permitAll()`. **Usage.** Custom implementations in module 05.
+- **Purpose:** Decides access.
+- **Methods:** `authorize(Supplier<Authentication>, T)` returning an `AuthorizationResult`
+- **Relationships:** `RequestMatcherDelegatingAuthorizationManager` (ordered rules), `AuthorityAuthorizationManager` (`hasRole`), `AuthenticatedAuthorizationManager` (`authenticated()`).
+- **Usage:** `AuthorityAuthorizationManager.hasRole("ADMIN")`; custom managers in module 05.
 
-### ExceptionTranslationFilter
+#### ExceptionTranslationFilter
 
-**Purpose.** Turns security exceptions into HTTP responses. **Methods.** `doFilter(...)`, `sendStartAuthentication(...)`. **Relationships.** Uses `AuthenticationTrustResolver`, `AuthenticationEntryPoint`, `AccessDeniedHandler`, `RequestCache`. **Usage.** The 401/403 switch of this tutorial.
+- **Purpose:** Turns security exceptions into HTTP responses.
+- **Methods:** `doFilter(...)`, `sendStartAuthentication(...)`
+- **Relationships:** Uses `AuthenticationTrustResolver`, `AuthenticationEntryPoint`, `AccessDeniedHandler`, `RequestCache`.
+- **Usage:** Configured through `http.exceptionHandling(...)`.
 
-### AuthenticationEntryPoint
+#### AuthenticationEntryPoint, AccessDeniedHandler
 
-**Purpose.** Starts authentication. **Methods.** `commence(request, response, AuthenticationException)`. **Implementations.** `BasicAuthenticationEntryPoint` (401 + `WWW-Authenticate`), `LoginUrlAuthenticationEntryPoint` (302 to `/login`), `DelegatingAuthenticationEntryPoint`. **Usage.** Custom one in 01.12.
+- **Purpose:** Produce the "please log in" response and the "forbidden" response.
+- **Methods:** `commence(request, response, AuthenticationException)`; `handle(request, response, AccessDeniedException)`
+- **Relationships:** `BasicAuthenticationEntryPoint` (401 + `WWW-Authenticate`), `LoginUrlAuthenticationEntryPoint` (302), `AccessDeniedHandlerImpl` (403).
+- **Usage:** Custom implementations in 01.12 and 01.13.
 
-### AccessDeniedHandler
+#### AuthenticationTrustResolver
 
-**Purpose.** Handles a denied, authenticated caller. **Methods.** `handle(request, response, AccessDeniedException)`. **Implementations.** `AccessDeniedHandlerImpl` (403 via `sendError`). **Usage.** Custom one in 01.13.
+- **Purpose:** Classifies an `Authentication`.
+- **Methods:** `isAnonymous(...)`, `isRememberMe(...)`, `isFullyAuthenticated(...)`, `isAuthenticated(...)`
+- **Relationships:** Used by `ExceptionTranslationFilter` and `AuthenticatedAuthorizationManager`.
+- **Usage:** `new AuthenticationTrustResolverImpl().isAnonymous(authentication)`
 
-### AuthenticationException / AccessDeniedException
+#### SpringAuthorizationEventPublisher, AuthorizationDeniedEvent
 
-**Purpose.** The failure of each phase. **Subclasses.** `BadCredentialsException`, `UsernameNotFoundException`, `InsufficientAuthenticationException`; `AuthorizationDeniedException`. **Relationships.** Caught by `ExceptionTranslationFilter`, or handled directly by authentication filters. **Usage.** 401 and 403.
+- **Purpose:** Publish and represent access refusals.
+- **Methods:** `publishAuthorizationEvent(...)`, `setShouldPublishResult(...)`; `getAuthentication()` (a `Supplier`), `getSource()`, `getAuthorizationResult()`
+- **Relationships:** Called by `AuthorizationFilter`; forwards to `ApplicationEventPublisher`.
+- **Usage:** `SecurityEventsConfig` and `SecurityEventLogger`.
 
-### AuthenticationTrustResolver
+#### AuthenticationSuccessEvent, AbstractAuthenticationFailureEvent
 
-**Purpose.** Classifies an `Authentication`. **Methods.** `isAnonymous(...)`, `isRememberMe(...)`, `isFullyAuthenticated(...)`, `isAuthenticated(...)`. **Usage.** The correct way to detect a real login.
-
-### SpringAuthorizationEventPublisher, AuthorizationDeniedEvent
-
-**Purpose.** Publish and represent authorization denials. **Methods.** `publishAuthorizationEvent(...)`; `getAuthentication()` (a `Supplier`), `getSource()` (the request), `getAuthorizationResult()`. **Usage.** `SecurityEventsConfig` and `SecurityEventLogger`.
-
-### AuthenticationSuccessEvent, AbstractAuthenticationFailureEvent
-
-**Purpose.** Authentication outcomes. **Subclasses.** `AuthenticationFailureBadCredentialsEvent` and one per exception type. **Relationships.** Published by `ProviderManager` through `DefaultAuthenticationEventPublisher`, registered by Spring Boot. **Usage.** Module 12 builds brute force protection on them.
+- **Purpose:** Login outcomes.
+- **Methods:** `getAuthentication()`; failure events also `getException()`
+- **Relationships:** Published by `ProviderManager` through `DefaultAuthenticationEventPublisher`, which Spring Boot registers.
+- **Usage:** `@EventListener void on(AuthenticationSuccessEvent e)`; brute-force protection in module 12.
