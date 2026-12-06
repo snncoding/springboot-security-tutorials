@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: tutorial-01-07-authentication-manager
+    container_name: tutorial-01-07-authentication-manager
+    ports:
+      - "8080:8080"
+    # No environment variables for the users: they are defined in code (UserConfig), as BCrypt hashes.
+    # Passwords travel in the Basic header, the login form and the JSON login body: in production, put TLS in front.
+    # SPRING_SECURITY_USER_* would be ignored, because our UserDetailsService bean
+    # makes Spring Boot's default user disappear.
+    # No database in this step.
