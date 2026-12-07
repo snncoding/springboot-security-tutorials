@@ -1,0 +1,488 @@
+{
+  "info": {
+    "name": "Tutorial 01.08 - AuthenticationProvider",
+    "description": "A custom AuthenticationProvider in practice. The partner's report script sends an API key in the X-API-Key header; an AuthenticationFilter turns it into an ApiKeyAuthenticationToken and the API chain's ProviderManager hands it to ApiKeyAuthenticationProvider. User names and passwords still go to DaoAuthenticationProvider. Run the requests in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. partner report with the script's API key (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('The partner report', () => pm.expect(pm.response.json().message).to.include('Partner report'));",
+              "pm.test('No session cookie', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.be.undefined);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "2. whoami with the key (the client, ROLE_PARTNER)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('The caller is the client of the key', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('partner-reports'); pm.expect(b.authenticated).to.be.true; pm.expect(b.authorities).to.eql(['ROLE_PARTNER']); pm.expect(b.type).to.eql('ApiKeyAuthenticationToken'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/public/whoami",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "public",
+            "whoami"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "3. user profile with the key (403: authenticated, wrong role)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/user/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "user",
+            "profile"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "4. unknown key (401, no challenge)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('No WWW-Authenticate header', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.be.undefined);",
+              "pm.test('Empty body', () => pm.expect(pm.response.text()).to.eql(''));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{unknownKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "5. revoked key (401, same answer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('No WWW-Authenticate header', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.be.undefined);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{revokedKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "6. key in another format (401: no provider decides)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{foreignKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "7. no key at all (401 + Basic challenge)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('HTTP Basic challenge', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Basic realm=\"Bookshop API\"'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "8. partner report with the partner password (still 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{partnerUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{partnerPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. hello as alice with HTTP Basic (DaoAuthenticationProvider, 200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/hello",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "hello"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{alicePassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. web page with the key (302: the web chain ignores it)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirect to the login page', () => pm.expect(pm.response.headers.get('Location')).to.include('/login'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "account"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "11. authentication manager as bob (two providers)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('The bean asks two providers', () => pm.expect(pm.response.json().bean.providers).to.eql(['DaoAuthenticationProvider(InMemoryUserDetailsManager)', 'ApiKeyAuthenticationProvider(ApiKeyStore)']));",
+              "pm.test('Both login filters of the API chain use the bean', () => { const c = pm.response.json().chains; pm.expect(c[0].filter).to.eql('AuthenticationFilter'); pm.expect(c[0].sameAsBean).to.be.true; pm.expect(c[1].filter).to.eql('BasicAuthenticationFilter'); pm.expect(c[1].sameAsBean).to.be.true; });",
+              "pm.test('The web chain has no API key provider', () => pm.expect(pm.response.json().chains[2].manager.providers).to.eql(['DaoAuthenticationProvider(PeopleOnlyUserDetailsService)']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/authentication-manager",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "authentication-manager"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{bobUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{bobPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. authentication manager with the key (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/authentication-manager",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "authentication-manager"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    }
+  ]
+}

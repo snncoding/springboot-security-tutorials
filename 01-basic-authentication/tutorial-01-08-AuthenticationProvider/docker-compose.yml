@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: tutorial-01-08-authentication-provider
+    container_name: tutorial-01-08-authentication-provider
+    ports:
+      - "8080:8080"
+    # No environment variables for the users: they are defined in code (UserConfig), as BCrypt hashes.
+    # Passwords and API keys travel in headers and bodies: in production, put TLS in front.
+    # SPRING_SECURITY_USER_* would be ignored, because our UserDetailsService bean
+    # makes Spring Boot's default user disappear.
+    # API keys are in code too (ApiKeyConfig), as SHA-256 hashes. No database in this step.
