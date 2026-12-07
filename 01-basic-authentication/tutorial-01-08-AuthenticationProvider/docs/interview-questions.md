@@ -1,0 +1,14 @@
+# Interview Questions - Tutorial 01.08 AuthenticationProvider
+
+1. **What is an `AuthenticationProvider`?** An interface with two methods. `supports(Class)` says which kind of `Authentication` it can check; `authenticate(Authentication)` checks it.
+2. **What can `authenticate` return?** An authenticated `Authentication` (success), an `AuthenticationException` (failure, with the reason in its type), or `null` ("I cannot decide this one, ask the next provider").
+3. **How does `ProviderManager` choose a provider?** It walks its list in order, skips every provider whose `supports` returns false for the token's class, and stops at the first non-null result.
+4. **What happens when every provider returns null?** The parent manager is asked, if there is one; otherwise `ProviderNotFoundException`.
+5. **A provider throws `BadCredentialsException`. Is that final?** No. The `ProviderManager` remembers it and still asks the next supporting provider; the exception is thrown only if nobody succeeds. Account status exceptions (`DisabledException`, `LockedException`, ...) are final and stop the search.
+6. **Why a token class of its own for API keys?** The class is how the `ProviderManager` routes the question. A dedicated `ApiKeyAuthenticationToken` keeps the key away from `DaoAuthenticationProvider` and keeps user names and passwords away from the key provider.
+7. **Who reads the key from the request?** Not the provider: providers never see HTTP. An `AuthenticationConverter` turns the header into a token, and `AuthenticationFilter` hands it to the manager.
+8. **Why is the provider not a `@Bean`?** With exactly one `AuthenticationProvider` bean, Spring Security's global manager is built from that bean alone and the `UserDetailsService` is no longer used for password login (a warning is logged). Building the provider inside the `ProviderManager` avoids that.
+9. **Why store API keys as SHA-256 and passwords as BCrypt?** Passwords are short and guessable, so they need a slow, salted hash. A generated key is long and random, so a fast hash is safe, and it allows a direct lookup by hash on every request.
+10. **How do you keep a key out of the logs?** The unauthenticated token's principal is a masked key (`bks_...8036`), so events and logs that print the name never print the key; the key is only the credential and is erased after success.
+11. **Why does a rejected key get a 401 without `WWW-Authenticate`?** `AuthenticationFilter`'s default failure handler only sets the status. The Basic challenge comes from the API chain's entry point, which runs only for anonymous requests. Tutorial 01.11 shapes these responses.
+12. **What must you add to an `AuthenticationFilter` for an API that authenticates every request?** A success handler that does nothing, so the request continues to the controller instead of being redirected like a login form.

@@ -1,0 +1,108 @@
+{
+  "name": "Tutorial 01.08 - Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "aliceUsername",
+      "value": "alice",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "alicePassword",
+      "value": "alice-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "bobUsername",
+      "value": "bob",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bobPassword",
+      "value": "bob-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "carolUsername",
+      "value": "carol",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "carolPassword",
+      "value": "carol-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "erinUsername",
+      "value": "erin",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "erinPassword",
+      "value": "bücher:2026",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "partnerUsername",
+      "value": "partner",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "partnerPassword",
+      "value": "partner-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "frankUsername",
+      "value": "frank",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "frankPassword",
+      "value": "frank-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "reportsKey",
+      "value": "bks_reports_5f1c9a7e2d4b8036",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "revokedKey",
+      "value": "bks_reports_2025a1b2c3d4e5f6",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "unknownKey",
+      "value": "bks_reports_000000000000dead",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "foreignKey",
+      "value": "sk_live_9a8b7c6d5e4f3a2b",
+      "type": "secret",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
