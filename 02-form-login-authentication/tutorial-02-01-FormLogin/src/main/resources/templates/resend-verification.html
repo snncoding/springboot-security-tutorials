@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Send the verification mail again')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Send the verification mail again</h1>
+    <form th:action="@{/verify/resend}" th:object="${form}" method="post" class="card">
+        <label for="email">Email address</label>
+        <input id="email" type="email" th:field="*{email}" required>
+        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">error</p>
+        <button type="submit">Send</button>
+    </form>
+</main>
+</body>
+</html>

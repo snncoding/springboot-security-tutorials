@@ -1,0 +1,66 @@
+{
+  "name": "Tutorial 02.01 - Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "aliceUsername",
+      "value": "alice",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "alicePassword",
+      "value": "alice-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "bobUsername",
+      "value": "bob",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bobPassword",
+      "value": "bob-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "frankUsername",
+      "value": "frank",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "frankPassword",
+      "value": "frank-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "newPassword",
+      "value": "correct horse battery",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "csrf",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "newUser",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

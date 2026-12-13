@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Create an account')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Create an account</h1>
+    <form th:action="@{/register}" th:object="${form}" method="post" class="card">
+
+        <label for="username">User name</label>
+        <input id="username" th:field="*{username}" autocomplete="username" required>
+        <p class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">error</p>
+
+        <label for="email">Email address</label>
+        <input id="email" type="email" th:field="*{email}" autocomplete="email" required>
+        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">error</p>
+
+        <label for="password">Password (at least 12 characters)</label>
+        <!--/* Passwords are never sent back to the browser: no th:field, no value. */-->
+        <input id="password" name="password" type="password" autocomplete="new-password" required>
+        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">error</p>
+
+        <label for="confirmPassword">Repeat the password</label>
+        <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required>
+        <p class="field-error" th:if="${#fields.hasErrors('passwordConfirmed')}" th:errors="*{passwordConfirmed}">error</p>
+        <p class="field-error" th:if="${#fields.hasErrors('passwordWithoutUsername')}" th:errors="*{passwordWithoutUsername}">error</p>
+
+        <button type="submit">Create account</button>
+    </form>
+    <p class="links">Already registered? <a th:href="@{/login}">Log in</a></p>
+</main>
+</body>
+</html>

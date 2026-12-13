@@ -6,6 +6,8 @@ The last step of module 01, in one tutorial: the SecurityContext and the current
 
 | Material | Where |
 |---|---|
+| Full guide (PDF, English) | [docs/tutorial-01-09-guide.pdf](docs/tutorial-01-09-guide.pdf) |
+| Full guide (PDF, Turkish) | [docs/tutorial-01-09-guide-tr.pdf](docs/tutorial-01-09-guide-tr.pdf) |
 | Postman | [postman/collection.json](postman/collection.json), [postman/environment.json](postman/environment.json) |
 | Extra docs | [docs/](docs/) |
 

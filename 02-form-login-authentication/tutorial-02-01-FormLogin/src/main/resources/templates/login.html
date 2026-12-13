@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Log in')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Log in</h1>
+
+    <!--/* 02.04: ONE message for every failed login. The reason is in the log, not on the page. */-->
+    <p class="msg error" th:if="${param.error}">Invalid username or password.</p>
+    <!--/* 02.05 */-->
+    <p class="msg ok" th:if="${param.logout}">You have been logged out.</p>
+    <!--/* 02.11 */-->
+    <p class="msg ok" th:if="${param.verified}">Your email address is verified. You can log in now.</p>
+    <!--/* 02.10 */-->
+    <p class="msg ok" th:if="${param.reset}">Your password was changed. Log in with the new password.</p>
+
+    <!--/* 02.02: the form posts to /login, where UsernamePasswordAuthenticationFilter reads
+         the parameters "username" and "password". th:action adds the hidden _csrf field (02.12). */-->
+    <form th:action="@{/login}" method="post" class="card">
+        <label for="username">User name</label>
+        <input id="username" name="username" th:value="${lastUsername}" autocomplete="username" required autofocus>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+        <!--/* 02.06: the parameter name RememberMeServices looks for. */-->
+        <label class="check"><input type="checkbox" name="remember-me"> Remember me on this computer</label>
+
+        <button type="submit">Log in</button>
+    </form>
+
+    <p class="links">
+        <a th:href="@{/password/forgot}">Forgot your password?</a> ·
+        <a th:href="@{/register}">Create an account</a> ·
+        <a th:href="@{/verify/resend}">No verification mail?</a>
+    </p>
+</main>
+</body>
+</html>

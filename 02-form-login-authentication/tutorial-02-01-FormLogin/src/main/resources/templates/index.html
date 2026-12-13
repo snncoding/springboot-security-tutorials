@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Welcome')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <h1>Welcome to the bookshop</h1>
+    <p th:if="${loggedIn}">You are logged in as <strong th:text="${username}">alice</strong>.
+        Go to <a th:href="@{/account}">your account</a>.</p>
+    <p th:unless="${loggedIn}"><a th:href="@{/login}">Log in</a> or <a th:href="@{/register}">create an account</a>
+        to see your orders.</p>
+</main>
+</body>
+</html>

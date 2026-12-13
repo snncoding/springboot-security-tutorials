@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Administration')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <h1>Administration</h1>
+    <p>Every user of the database (table <code>app_user</code>).</p>
+    <table class="card users">
+        <tr><th>User</th><th>Email</th><th>Authorities</th><th>Enabled</th><th>Locked</th><th>Verified</th><th>Last login</th></tr>
+        <tr th:each="u : ${users}">
+            <td th:text="${u.username}">alice</td>
+            <td th:text="${u.email}">alice@bookshop.example</td>
+            <td th:text="${#strings.setJoin(u.authorities, ', ')}">ROLE_USER</td>
+            <td th:text="${u.enabled} ? 'yes' : 'no'">yes</td>
+            <td th:text="${u.accountLocked} ? 'yes' : 'no'">no</td>
+            <td th:text="${u.emailVerified} ? 'yes' : 'no'">yes</td>
+            <td th:text="${u.lastLoginAt} ?: '-'">-</td>
+        </tr>
+    </table>
+</main>
+</body>
+</html>

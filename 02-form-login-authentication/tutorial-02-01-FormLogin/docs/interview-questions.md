@@ -1,0 +1,15 @@
+# Interview Questions - Tutorial 02.01 Form Login
+
+1. **What does `formLogin()` add to the filter chain?** A `UsernamePasswordAuthenticationFilter` for `POST /login`, a `LoginUrlAuthenticationEntryPoint` that redirects to the login page, and, only without `loginPage(...)`, the filters that generate the default login and logout pages.
+2. **Why does the user land on the page they wanted after login?** The `ExceptionTranslationFilter` saved the refused request in the `RequestCache` (session); `SavedRequestAwareAuthenticationSuccessHandler` redirects to it, with `?continue`.
+3. **Why does the session id change at login?** Session fixation protection (`ChangeSessionIdAuthenticationStrategy`): an id the attacker knew before the login is worthless after it.
+4. **Why one error message for every failed login?** A different message for locked, disabled or unknown accounts tells an attacker which accounts exist. The account checks run before the password check, so this would leak even without the password.
+5. **What is the difference between `authenticated()` and `fullyAuthenticated()`?** `authenticated()` accepts a remember-me login; `fullyAuthenticated()` needs a login with credentials in this session.
+6. **Hash-based versus persistent remember-me tokens?** The hash-based cookie contains user name, expiry and a signature; it cannot be revoked one by one and changes nothing at logout on other devices. The persistent cookie contains a random series and token stored in a table: rotated on every use, deleted at logout, and a reused old token reveals theft.
+7. **Why must logout be a POST with a CSRF token?** A GET can be triggered by any other site (an image tag). With POST and CSRF only our own page can log the user out.
+8. **Why keep our own `UserAccount` entity instead of implementing `UserDetails` on it?** The database model follows the business (email, verification, last login); `JpaUserDetailsService` translates it. Neither side leaks into the other.
+9. **How does Spring Security find our `JpaUserDetailsService`?** It is the only `UserDetailsService` bean; Spring Security builds the `DaoAuthenticationProvider` with it and with the `PasswordEncoder` bean, and uses it as `UserDetailsPasswordService` to upgrade old hashes.
+10. **How should a password reset token be built?** At least 128 random bits from a CSPRNG, stored only as a hash, one purpose, short expiry, single use, the newest one only; the link built from a configured base URL, not from the Host header.
+11. **Why does a registration with an existing email address show "check your mail"?** So the form does not reveal which addresses are customers; the owner gets a notice mail instead.
+12. **Why is the CSRF token needed on the login form, where nobody is logged in yet?** Login CSRF: an attacker's page could log the victim into the attacker's account and collect what the victim types there.
+13. **Why does the `_csrf` value change on every page load?** `XorCsrfTokenRequestAttributeHandler` masks the same secret with a new random value each time (BREACH protection); the server unmasks it.

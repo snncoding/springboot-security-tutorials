@@ -6,6 +6,8 @@ The object that really checks a login. What an AuthenticationProvider is, how su
 
 | Material | Where |
 |---|---|
+| Full guide (PDF, English) | [docs/tutorial-01-08-guide.pdf](docs/tutorial-01-08-guide.pdf) |
+| Full guide (PDF, Turkish) | [docs/tutorial-01-08-guide-tr.pdf](docs/tutorial-01-08-guide-tr.pdf) |
 | Postman | [postman/collection.json](postman/collection.json), [postman/environment.json](postman/environment.json) |
 | Extra docs | [docs/](docs/) |
 

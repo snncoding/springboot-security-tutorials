@@ -1,0 +1,1219 @@
+{
+  "info": {
+    "name": "Tutorial 02.01 - Form Login",
+    "description": "Module 02 in one project: our login page, success and failure handlers, logout, remember-me, users in the database, registration, verification, password reset and the CSRF token in every form. Run the requests in order: Postman keeps the session cookie between them, and the scripts copy the hidden _csrf value of each page into the environment for the next form. Redirects are not followed, so you can see every 302 and its Location.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. home page, anonymous (public)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: Welcome to the bookshop', () => pm.expect(pm.response.text()).to.include(\"Welcome to the bookshop\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": []
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "2. account page, anonymous (redirect to /login, request saved)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /login', () => pm.expect(pm.response.headers.get('Location')).to.include('/login'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "account"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.01: the entry point of form login redirects to the login page; the RequestCache saves /account."
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "3. login page (our page; read the CSRF token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: Remember me on this computer', () => pm.expect(pm.response.text()).to.include(\"Remember me on this computer\"));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.02: GET /login is our Thymeleaf page. The script stores the hidden _csrf value for the next form."
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "4. login WITHOUT the CSRF token (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.12: the CsrfFilter refuses the form before the password is checked.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{alicePassword}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "5. login, wrong password (302 /login?error)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /login?error', () => pm.expect(pm.response.headers.get('Location')).to.include('/login?error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.04: our failure handler. Every reason gives the same redirect.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "wrong-password",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "6. login page after the failure (one message, user name kept)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: Invalid username or password.', () => pm.expect(pm.response.text()).to.include(\"Invalid username or password.\"));",
+              "pm.test('Page says: value=\"alice\"', () => pm.expect(pm.response.text()).to.include(\"value=\\\"alice\\\"\"));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/login?error",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ],
+          "query": [
+            {
+              "key": "error",
+              "value": null
+            }
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "7. login, locked account frank (same answer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /login?error', () => pm.expect(pm.response.headers.get('Location')).to.include('/login?error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{frankUsername}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{frankPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "8. login page again (new token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "9. login alice with remember-me (back to /account, two cookies)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /account', () => pm.expect(pm.response.headers.get('Location')).to.include('/account'));",
+              "pm.test('Remember-me cookie', () => pm.expect(pm.response.headers.all().filter(h => h.key === 'Set-Cookie').map(h => h.value).join(';')).to.include('remember-me='));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.03 and 02.06: the saved request of step 2 wins over the start page; the checkbox adds the remember-me cookie.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{alicePassword}}",
+              "type": "text"
+            },
+            {
+              "key": "remember-me",
+              "value": "on",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "10. who am I (form login)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const me = pm.response.json();",
+              "pm.test('alice', () => pm.expect(me.username).to.eql('alice'));",
+              "pm.test('Logged in with the form', () => pm.expect(me.authenticationType).to.eql('UsernamePasswordAuthenticationToken'));",
+              "pm.test('Password factor', () => pm.expect(me.authorities).to.include('FACTOR_PASSWORD'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "11. account page (read the CSRF token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: Your account, alice', () => pm.expect(pm.response.text()).to.include(\"Your account, alice\"));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "account"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "12. newsletter form WITH the token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /account?subscribed', () => pm.expect(pm.response.headers.get('Location')).to.include('/account?subscribed'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/account/newsletter",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "account",
+            "newsletter"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "13. newsletter form WITHOUT the token (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/account/newsletter",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "account",
+            "newsletter"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.12: a forged form from another website looks like this.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": []
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "14. admin page as alice (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+              "pm.test('Page says: Access denied', () => pm.expect(pm.response.text()).to.include(\"Access denied\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/admin",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "15. logout confirmation page (GET does not log out)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: Do you want to log out', () => pm.expect(pm.response.text()).to.include(\"Do you want to log out\"));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "logout"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "16. logout (POST with the token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /login?logout', () => pm.expect(pm.response.headers.get('Location')).to.include('/login?logout'));",
+              "pm.test('Cookies deleted', () => { const c = pm.response.headers.all().filter(h => h.key === 'Set-Cookie').map(h => h.value).join(';'); pm.expect(c).to.include('JSESSIONID=;'); pm.expect(c).to.include('remember-me=;'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "logout"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.05",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "17. who am I after logout (anonymous)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Anonymous', () => pm.expect(pm.response.json().authenticated).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "18. login page (token for bob)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "19. login bob, an administrator (start page /admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /admin', () => pm.expect(pm.response.headers.get('Location')).to.include('/admin'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.03: no saved request, so the success handler chooses by role.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{bobUsername}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{bobPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "20. admin page: every user of the database",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: gina@bookshop.example', () => pm.expect(pm.response.text()).to.include(\"gina@bookshop.example\"));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/admin",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.07: the rows of app_user."
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "21. logout bob",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /login?logout', () => pm.expect(pm.response.headers.get('Location')).to.include('/login?logout'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "logout"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "22. registration page (read the CSRF token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);",
+              "pm.environment.set('newUser', 'reader' + Date.now().toString().slice(-8));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "register"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "23. register a new user (check your mail)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /register/check-email', () => pm.expect(pm.response.headers.get('Location')).to.include('/register/check-email'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "register"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.09: the verification link is written to the application log (MAIL to=...). Paste it into 'verify' below.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{newUser}}",
+              "type": "text"
+            },
+            {
+              "key": "email",
+              "value": "{{newUser}}@example.com",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{newPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "confirmPassword",
+              "value": "{{newPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "24. login page (token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "25. login before verification (refused like any failure)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /login?error', () => pm.expect(pm.response.headers.get('Location')).to.include('/login?error'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.11: email_verified is false, so the account is disabled until the link is opened.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "{{newUser}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{newPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "26. verify with a made-up token (link not valid)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Page says: This link is not valid', () => pm.expect(pm.response.text()).to.include(\"This link is not valid\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/verify?token=not-a-real-token",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "verify"
+          ],
+          "query": [
+            {
+              "key": "token",
+              "value": "not-a-real-token"
+            }
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.11: replace the token with the one from the log to verify the account; the answer is then 302 /login?verified."
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "27. forgot password page (token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const m = pm.response.text().match(/name=\"_csrf\" value=\"([^\"]+)\"/);",
+              "pm.test('Page has a CSRF token', () => pm.expect(m).to.not.be.null);",
+              "if (m) pm.environment.set('csrf', m[1]);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/password/forgot",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "password",
+            "forgot"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    },
+    {
+      "name": "28. forgot password, unknown address (same answer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+              "pm.test('Redirects to /password/forgot?sent', () => pm.expect(pm.response.headers.get('Location')).to.include('/password/forgot?sent'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/password/forgot",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "password",
+            "forgot"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "02.10: the page never says whether an account exists. For a known address the link is in the log.",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "email",
+              "value": "nobody@example.com",
+              "type": "text"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}",
+              "type": "text"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      }
+    }
+  ]
+}

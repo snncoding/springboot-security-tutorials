@@ -1,0 +1,19 @@
+services:
+  app:
+    build: .
+    image: tutorial-02-01-form-login
+    container_name: tutorial-02-01-form-login
+    ports:
+      - "8080:8080"
+    environment:
+      # The links in the verification and password reset mails point here.
+      BOOKSHOP_BASE_URL: "http://localhost:8080"
+    volumes:
+      # The H2 database file lives in /app/data; the volume keeps registered users between restarts.
+      - bookshop-data:/app/data
+    # Users are rows in the H2 database (Flyway seeds them), with BCrypt hashes. Mails are written to the log.
+    # Passwords travel in the login form and session and remember-me cookies identify the user:
+    # in production, put TLS in front and mark the cookies Secure (Chapter 11 of the guide).
+
+volumes:
+  bookshop-data:
