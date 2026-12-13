@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Access denied')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Access denied</h1>
+    <!--/* Status 403. Also shown for a form sent without a valid CSRF token (02.12). */-->
+    <p class="msg error">You are not allowed to do this. If you sent a form, reload the page and try again.</p>
+    <p class="links"><a th:href="@{/}">Home</a></p>
+</main>
+</body>
+</html>

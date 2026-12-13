@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Your account')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main>
+    <h1 th:text="'Your account, ' + ${account.username}">Your account, alice</h1>
+    <p class="msg ok" th:if="${param.subscribed}">You are now subscribed to the newsletter.</p>
+    <p class="msg ok" th:if="${param.passwordChanged}">Your password was changed.</p>
+
+    <table class="card">
+        <tr><th>Email</th><td th:text="${account.email}">alice@bookshop.example</td></tr>
+        <tr><th>Authorities</th><td th:text="${#strings.setJoin(account.authorities, ', ')}">ROLE_USER</td></tr>
+        <tr><th>Last login with the form</th><td th:text="${account.lastLoginAt}">-</td></tr>
+        <tr><th>Logged in by</th>
+            <td><span th:text="${authenticationType}">UsernamePasswordAuthenticationToken</span>
+                <span th:if="${remembered}"> (remembered by the remember-me cookie)</span></td></tr>
+    </table>
+
+    <!--/* 02.12: a form that changes something. View the page source: th:action added
+         <input type="hidden" name="_csrf" value="...">. */-->
+    <form th:action="@{/account/newsletter}" method="post" class="card">
+        <button type="submit">Subscribe to the newsletter</button>
+    </form>
+
+    <p class="links"><a th:href="@{/account/password}">Change your password</a></p>
+</main>
+</body>
+</html>

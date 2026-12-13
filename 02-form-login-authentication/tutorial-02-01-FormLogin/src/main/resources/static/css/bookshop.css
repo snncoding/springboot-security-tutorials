@@ -1,0 +1,22 @@
+body { margin: 0; font: 16px/1.5 system-ui, Segoe UI, Arial, sans-serif; color: #17242a; background: #f6f8f6; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: .7rem 1.5rem; background: #1f3a33; color: #fff; }
+.nav a, .nav .link { color: #fff; text-decoration: none; margin-left: 1rem; background: none; border: 0; font: inherit; cursor: pointer; padding: 0; }
+.nav .brand { font-weight: 700; margin-left: 0; }
+.nav .who { margin-left: 1rem; color: #c9dcc0; }
+.inline { display: inline; }
+main { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+main.narrow { max-width: 420px; }
+h1 { color: #1f3a33; }
+.card { background: #fff; border: 1px solid #d5ded8; border-radius: 6px; padding: 1rem 1.2rem; margin: 1rem 0; }
+form.card { display: flex; flex-direction: column; gap: .35rem; }
+input { font: inherit; padding: .45rem .55rem; border: 1px solid #a9b8b1; border-radius: 4px; }
+.check { display: flex; gap: .4rem; align-items: center; margin: .4rem 0; }
+button { font: inherit; padding: .5rem 1rem; background: #5fa035; color: #fff; border: 0; border-radius: 4px; cursor: pointer; margin-top: .5rem; }
+.msg { padding: .6rem .8rem; border-radius: 4px; }
+.msg.error, .field-error { color: #b03a2e; }
+.msg.error { background: #f8e6e4; }
+.msg.ok { background: #e8f2e0; }
+.field-error { margin: 0; font-size: .9rem; }
+.links { font-size: .95rem; }
+table.card { border-collapse: collapse; width: 100%; }
+table.card th, table.card td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #e3e9e5; }

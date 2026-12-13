@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Log out')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Log out</h1>
+    <p>Do you want to log out of the bookshop on this computer?</p>
+    <!--/* 02.05: only POST /logout logs out. The CSRF token proves the request came from this page. */-->
+    <form th:action="@{/logout}" method="post" class="card">
+        <button type="submit">Log out</button>
+    </form>
+</main>
+</body>
+</html>

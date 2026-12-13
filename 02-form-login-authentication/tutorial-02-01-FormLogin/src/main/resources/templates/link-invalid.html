@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Link not valid')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>This link is not valid</h1>
+    <!--/* Expired, already used, unknown or for another purpose: one message for all. */-->
+    <p class="msg error">The link is wrong, expired, or was already used.</p>
+    <p class="links"><a th:href="@{/password/forgot}">Ask for a new password link</a> ·
+        <a th:href="@{/verify/resend}">Ask for a new verification link</a></p>
+</main>
+</body>
+</html>

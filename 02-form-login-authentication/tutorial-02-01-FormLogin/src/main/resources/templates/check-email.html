@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments :: head('Check your mail')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Check your mail</h1>
+    <!--/* The same text for a new account, an address that is already registered, and a resend request. */-->
+    <p class="msg ok">If the address can receive a verification link, we have sent one. Open the link to
+        activate your account, then log in.</p>
+    <p class="links"><a th:href="@{/login}">Go to the login page</a> ·
+        <a th:href="@{/verify/resend}">Send the mail again</a></p>
+</main>
+</body>
+</html>

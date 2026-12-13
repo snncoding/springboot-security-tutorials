@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Bookshop'">Bookshop</title>
+    <link rel="stylesheet" th:href="@{/css/bookshop.css}">
+</head>
+<body>
+<header th:fragment="nav" class="nav">
+    <a class="brand" th:href="@{/}">Bookshop</a>
+    <nav>
+        <a th:if="${loggedIn}" th:href="@{/account}">Account</a>
+        <a th:if="${isAdmin}" th:href="@{/admin}">Admin</a>
+        <a th:unless="${loggedIn}" th:href="@{/register}">Register</a>
+        <a th:unless="${loggedIn}" th:href="@{/login}">Log in</a>
+        <!--/* 02.05: logout is a POST form. th:action makes Thymeleaf add the hidden _csrf field (02.12). */-->
+        <form th:if="${loggedIn}" th:action="@{/logout}" method="post" class="inline">
+            <span class="who" th:text="${username}">alice</span>
+            <button type="submit" class="link">Log out</button>
+        </form>
+    </nav>
+</header>
+</body>
+</html>
