@@ -1,0 +1,741 @@
+{
+  "info": {
+    "name": "Tutorial 01.09 - Complete App",
+    "description": "The complete application of module 01. The current user from the SecurityContext (GET /api/me), roles and authorities, and the API's single shape for every 401 (AuthenticationEntryPoint) and 403 (AccessDeniedHandler): application/problem+json. Run the requests in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. who am I, anonymous (401 problem+json from the entry point)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Missing, not refused', () => pm.expect(pm.response.json().detail).to.include('Authentication is required'));",
+              "pm.test('Basic challenge', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Basic realm'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "2. who am I, alice with HTTP Basic (UserDetails principal)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('alice', () => pm.expect(pm.response.json().name).to.eql('alice'));",
+              "pm.test('principal is a User', () => pm.expect(pm.response.json().principalType).to.eql('User'));",
+              "pm.test('role USER', () => pm.expect(pm.response.json().roles).to.eql(['USER']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{alicePassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. who am I, the script's API key (String principal)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('partner-reports', () => pm.expect(pm.response.json().name).to.eql('partner-reports'));",
+              "pm.test('principal is a String', () => pm.expect(pm.response.json().principalType).to.eql('String'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "4. my account, bob (@CurrentUser UserDetails)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('bob', () => pm.expect(pm.response.json().username).to.eql('bob'));",
+              "pm.test('authority REPORT_EXPORT', () => pm.expect(pm.response.json().authorities).to.include('REPORT_EXPORT'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me",
+            "account"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{bobUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{bobPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. my account, API key (404: no UserDetails)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('API client', () => pm.expect(pm.response.json().detail).to.include('API client'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/me/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "me",
+            "account"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "6. partner report names the caller (service reads the SecurityContext)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('for partner-reports', () => pm.expect(pm.response.json().message).to.include('for partner-reports'));",
+              "pm.test('No session cookie', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.be.undefined);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{reportsKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "7. support tickets, dave (hasAnyRole SUPPORT, ADMIN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('for dave', () => pm.expect(pm.response.json().message).to.include('dave'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/support/tickets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "support",
+            "tickets"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{daveUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{davePassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "8. support tickets, alice (403 problem+json)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('No role named', () => pm.expect(pm.response.text()).to.not.include('SUPPORT'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/support/tickets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "support",
+            "tickets"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{alicePassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. order export, bob (hasAuthority REPORT_EXPORT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('for bob', () => pm.expect(pm.response.json().message).to.include('for bob'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/reports/export",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reports",
+            "export"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{bobUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{bobPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. order export, alice (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/reports/export",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reports",
+            "export"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{alicePassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "11. admin report, dave (403: SUPPORT is not ADMIN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "report"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{daveUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{davePassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. hello, alice with a wrong password (401 refused)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Refused', () => pm.expect(pm.response.json().detail).to.eql('The credentials were refused.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/hello",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "hello"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{aliceUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "wrong",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "13. hello, frank, locked (401: the same answer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Refused, reason hidden', () => pm.expect(pm.response.json().detail).to.eql('The credentials were refused.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/hello",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "hello"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{frankUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{frankPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "14. partner report, revoked key (401: the same answer)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('Refused', () => pm.expect(pm.response.json().detail).to.eql('The credentials were refused.'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/partner/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "partner",
+            "report"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-API-Key",
+            "value": "{{revokedKey}}",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "15. hello from a browser script (401 without challenge)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('Problem details', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json'));",
+              "pm.test('No WWW-Authenticate', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.be.undefined);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/hello",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "hello"
+          ]
+        },
+        "header": [
+          {
+            "key": "X-Requested-With",
+            "value": "XMLHttpRequest",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "16. JSON login, alice (200, nothing stored)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('authenticated', () => pm.expect(pm.response.json().authenticated).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{aliceUsername}}\",\"password\":\"{{alicePassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "17. authentication manager, bob (two providers)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Two providers', () => pm.expect(pm.response.json().bean.providers.length).to.eql(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/authentication-manager",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "authentication-manager"
+          ]
+        },
+        "header": [],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            {
+              "key": "username",
+              "value": "{{bobUsername}}",
+              "type": "string"
+            },
+            {
+              "key": "password",
+              "value": "{{bobPassword}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
