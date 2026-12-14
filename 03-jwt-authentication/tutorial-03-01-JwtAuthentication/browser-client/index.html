@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bookshop SPA - CORS demo (03.10)</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; color: #17242a; }
+  input, button { font: inherit; padding: .3rem .6rem; margin: .2rem 0; }
+  pre { background: #17242a; color: #dfe9e2; padding: 1rem; border-radius: .4rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Bookshop SPA</h1>
+<p>A second origin for the CORS demo of tutorial 03.01. Serve this folder on port 5173 and open
+<code>http://localhost:5173</code>:</p>
+<pre>cd browser-client
+python -m http.server 5173</pre>
+<p>The token is kept in a JavaScript variable only, so it is gone when the page reloads.
+Where a browser should keep tokens is a topic of module 17.</p>
+
+<form id="login">
+  <input name="username" value="alice" aria-label="user name">
+  <input name="password" type="password" value="alice-password" aria-label="password">
+  <button>Log in</button>
+</form>
+<button id="me">GET /api/me</button>
+<button id="order">POST /api/orders</button>
+<pre id="out">Not logged in.</pre>
+
+<script>
+  const api = 'http://localhost:8080';
+  const out = document.getElementById('out');
+  let accessToken = null;
+
+  async function show(response) {
+    const challenge = response.headers.get('WWW-Authenticate');   // readable because of exposedHeaders
+    out.textContent = response.status + (challenge ? '\nWWW-Authenticate: ' + challenge : '')
+        + '\n' + await response.text();
+  }
+
+  document.getElementById('login').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    try {
+      const response = await fetch(api + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },   // not a "simple" request: preflight first
+        body: JSON.stringify({ username: form.get('username'), password: form.get('password') })
+      });
+      if (response.ok) {
+        accessToken = (await response.clone().json()).access_token;
+      }
+      await show(response);
+    } catch (error) {
+      out.textContent = 'Blocked by the browser (CORS?): ' + error;
+    }
+  });
+
+  document.getElementById('me').addEventListener('click', async () => {
+    try {
+      await show(await fetch(api + '/api/me', {
+        headers: accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {}
+      }));
+    } catch (error) {
+      out.textContent = 'Blocked by the browser (CORS?): ' + error;
+    }
+  });
+
+  document.getElementById('order').addEventListener('click', async () => {
+    try {
+      await show(await fetch(api + '/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+        body: JSON.stringify({ isbn: '978-0-13-468599-1', quantity: 1 })
+      }));
+    } catch (error) {
+      out.textContent = 'Blocked by the browser (CORS?): ' + error;
+    }
+  });
+</script>
+</body>
+</html>

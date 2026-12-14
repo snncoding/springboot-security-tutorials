@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    image: tutorial-03-01-jwt-authentication
+    container_name: tutorial-03-01-jwt-authentication
+    ports:
+      - "8080:8080"
+    environment:
+      # The HS256 signing key, Base64, at least 32 bytes. Generate your own:  openssl rand -base64 32
+      # Set BOOKSHOP_JWT_SECRET in your shell or an .env file; the fallback below is a demo key for this
+      # tutorial only. Never commit a real key (Chapter 11).
+      BOOKSHOP_JWT_SECRET: "${BOOKSHOP_JWT_SECRET:-ZG9ja2VyLWRlbW8tb25seS1zZWNyZXQtbmV2ZXItdXNlLWluLXByb2R1Y3Rpb24=}"
+      # The browser applications that may call the API (CORS, 03.10).
+      BOOKSHOP_CORS_ALLOWED_ORIGINS: "http://localhost:5173"
+    volumes:
+      # The H2 database file lives in /app/data.
+      - bookshop-data:/app/data
+    # The access token travels in the Authorization header of every request:
+    # in production, put TLS in front (Chapter 11 of the guide).
+
+volumes:
+  bookshop-data:
