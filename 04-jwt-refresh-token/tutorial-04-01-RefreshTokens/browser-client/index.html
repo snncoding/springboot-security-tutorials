@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bookshop SPA - silent refresh demo (04.07)</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; color: #17242a; }
+  input, button { font: inherit; padding: .3rem .6rem; margin: .2rem 0; }
+  pre { background: #17242a; color: #dfe9e2; padding: 1rem; border-radius: .4rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Bookshop SPA</h1>
+<p>The browser client of tutorial 04.01. Serve this folder on port 5173 and open
+<code>http://localhost:5173</code>:</p>
+<pre>cd browser-client
+python -m http.server 5173</pre>
+<p>Both tokens are kept in JavaScript variables only, so they are gone when the page reloads.
+When a call answers 401 "The access token expired", the page refreshes once with the refresh token
+and repeats the call (a "silent refresh"). Where a browser should keep tokens (memory, HttpOnly cookie,
+a backend for the frontend) is a topic of module 17.</p>
+
+<form id="login">
+  <input name="username" value="alice" aria-label="user name">
+  <input name="password" type="password" value="alice-password" aria-label="password">
+  <button>Log in</button>
+</form>
+<button id="me">GET /api/me</button>
+<button id="order">POST /api/orders</button>
+<button id="sessions">GET /api/me/sessions</button>
+<button id="refresh">Refresh now</button>
+<button id="logout">Log out</button>
+<pre id="out">Not logged in.</pre>
+
+<script>
+  const api = 'http://localhost:8080';
+  const out = document.getElementById('out');
+  let accessToken = null;
+  let refreshToken = null;
+  let refreshing = null;   // one refresh at a time: two parallel refreshes with one token look like reuse
+
+  function log(text) {
+    out.textContent = text;
+  }
+
+  async function show(response) {
+    const challenge = response.headers.get('WWW-Authenticate');   // readable because of exposedHeaders
+    log(response.status + (challenge ? '\nWWW-Authenticate: ' + challenge : '') + '\n' + await response.text());
+  }
+
+  function keep(tokens) {
+    accessToken = tokens.access_token;
+    refreshToken = tokens.refresh_token;   // the old one is used up now (rotation)
+  }
+
+  async function refresh() {
+    if (!refreshing) {
+      refreshing = fetch(api + '/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken })
+      }).then(async response => {
+        if (!response.ok) {
+          accessToken = refreshToken = null;   // invalid_grant: the only way forward is the login form
+          throw new Error('Refresh refused (' + response.status + '): please log in again.');
+        }
+        keep(await response.json());
+      }).finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+
+  /** Calls the API; on "expired" refreshes once and repeats the call. */
+  async function call(path, options = {}) {
+    const send = () => fetch(api + path, {
+      ...options,
+      headers: { ...(options.headers || {}), ...(accessToken ? { 'Authorization': 'Bearer ' + accessToken } : {}) }
+    });
+    let response = await send();
+    const challenge = response.headers.get('WWW-Authenticate') || '';
+    if (response.status === 401 && challenge.includes('expired') && refreshToken) {
+      await refresh();
+      response = await send();
+    }
+    return response;
+  }
+
+  function guarded(action) {
+    return async event => {
+      if (event) event.preventDefault();
+      try {
+        await action(event);
+      } catch (error) {
+        log(String(error));
+      }
+    };
+  }
+
+  document.getElementById('login').addEventListener('submit', guarded(async event => {
+    const form = new FormData(event.target);
+    const response = await fetch(api + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: form.get('username'), password: form.get('password') })
+    });
+    if (response.ok) {
+      keep(await response.clone().json());
+    }
+    await show(response);
+  }));
+
+  document.getElementById('me').addEventListener('click', guarded(async () => show(await call('/api/me'))));
+
+  document.getElementById('order').addEventListener('click', guarded(async () => show(await call('/api/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isbn: '978-0-13-468599-1', quantity: 1 })
+  }))));
+
+  document.getElementById('sessions').addEventListener('click',
+      guarded(async () => show(await call('/api/me/sessions'))));
+
+  document.getElementById('refresh').addEventListener('click', guarded(async () => {
+    await refresh();
+    log('Refreshed. New access token:\n' + accessToken);
+  }));
+
+  document.getElementById('logout').addEventListener('click', guarded(async () => {
+    if (refreshToken) {
+      await fetch(api + '/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken })
+      });
+    }
+    accessToken = refreshToken = null;
+    log('Logged out. Both tokens are forgotten here and revoked on the server.');
+  }));
+</script>
+</body>
+</html>
