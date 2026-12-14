@@ -10,8 +10,8 @@ README, PDF guide, docs, tests, Swagger UI, Postman collection and Docker setup.
 |---|---|---|
 | 01 | Basic Authentication | [01.01 Default Security](01-basic-authentication/tutorial-01-01-DefaultSecurity)<br>[01.02 Authentication vs Authorization](01-basic-authentication/tutorial-01-02-AuthenticationVsAuthorization)<br>[01.03 InMemoryUserDetailsManager](01-basic-authentication/tutorial-01-03-InMemoryUserDetailsManager)<br>[01.04 PasswordEncoder](01-basic-authentication/tutorial-01-04-PasswordEncoder)<br>[01.05 HTTP Basic](01-basic-authentication/tutorial-01-05-HttpBasic)<br>[01.06 SecurityFilterChain](01-basic-authentication/tutorial-01-06-SecurityFilterChain)<br>[01.07 AuthenticationManager](01-basic-authentication/tutorial-01-07-AuthenticationManager)<br>[01.08 AuthenticationProvider](01-basic-authentication/tutorial-01-08-AuthenticationProvider)<br>[01.09 CompleteApp](01-basic-authentication/tutorial-01-09-CompleteApp)  |
 | 02 | Form Login Authentication | [02.01 Form Login](02-form-login-authentication/tutorial-02-01-FormLogin)<br>(the whole module in one step: default login, custom login page, success and failure handlers, logout, remember-me, JPA users, database authentication, registration, password reset, account verification, CSRF in form login, complete app) |
-| 03 | JWT Authentication | coming soon |
-| 04 | JWT Refresh Token | coming soon |
+| 03 | JWT Authentication | [03.01 JWT Authentication](03-jwt-authentication/tutorial-03-01-JwtAuthentication)<br>(the whole module in one step: JWT fundamentals, claims, token generation, validation, authentication API, JWT filter, SecurityContext integration, expiration, error handling, CSRF and CORS, complete app) |
+| 04 | JWT Refresh Token | [04.01 Refresh Tokens](04-jwt-refresh-token/tutorial-04-01-RefreshTokens)<br>(the whole module in one step: refresh fundamentals, persistence, rotation, revocation, logout, blacklist, complete app) |
 | 05 | Role Based Authorization | coming soon |
 | 06 | Permission Based Authorization | coming soon |
 | 07 | Method Level Security | coming soon |

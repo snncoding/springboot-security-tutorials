@@ -1,0 +1,192 @@
+{
+  "name": "Tutorial 04.01 - Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "spaOrigin",
+      "value": "http://localhost:5173",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "aliceUsername",
+      "value": "alice",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "alicePassword",
+      "value": "alice-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "bobUsername",
+      "value": "bob",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bobPassword",
+      "value": "bob-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "daveUsername",
+      "value": "dave",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "davePassword",
+      "value": "dave-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "erinUsername",
+      "value": "erin",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "erinPassword",
+      "value": "bücher:2026",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "frankUsername",
+      "value": "frank",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "frankPassword",
+      "value": "frank-password",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "alicePhoneAccess",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "alicePhoneRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "alicePhoneSid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "aliceLaptopAccess",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "aliceLaptopRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "aliceLaptopSid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "aliceTabletAccess",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "aliceTabletRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "aliceTabletSid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "erinAccess",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "erinRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "erinSid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "bobAccess",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "bobRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "bobSid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "daveAccess",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "daveRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    },
+    {
+      "key": "daveSid",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "alicePhoneOldRefresh",
+      "value": "",
+      "type": "secret",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
