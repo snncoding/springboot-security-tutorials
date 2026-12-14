@@ -1,0 +1,19 @@
+# Interview Questions - Tutorial 03.01 JWT Authentication
+
+1. **What are the three parts of a JWT?** Header (algorithm and type), payload (the claims), signature (a MAC or digital signature over the first two). Each is Base64URL-encoded; the parts are joined by dots.
+2. **Is a JWT encrypted?** No. A signed JWT (JWS) is only encoded: anybody can read the payload. Never put secrets or more personal data than needed into it. Encrypted JWTs (JWE) exist but are rarely needed.
+3. **Which registered claims should an access token have?** `iss`, `sub`, `aud`, `exp`, `iat`, and usually `jti`. The server must check `iss`, `aud` and `exp` on every request.
+4. **What does the signature protect against?** Any change of header or payload. alice cannot add `ADMIN` to her roles: the signature would no longer match, and without the key she cannot make a new one.
+5. **What is the `alg: none` attack, and how do you prevent it?** A token that declares no algorithm and has no signature. A library that trusts the header accepts it. Pin the algorithm on the server (`macAlgorithm(HS256)`); never let the token choose.
+6. **HS256 or RS256?** HS256 uses one shared secret to sign and verify: fine when the same service does both. RS256 signs with a private key and verifies with a public key: needed when other services verify tokens they must not be able to create (module 09, module 30).
+7. **Why must the HS256 key be at least 256 bits?** A shorter key can be brute-forced offline from any one token: the attacker has the message and the MAC.
+8. **Why does the JWT filter not load the user from the database?** The token already carries the user name and roles, signed by us. Stateless verification is the point. The price: a change (disabled user, removed role) only takes effect when the token expires; keep tokens short and add revocation (module 04).
+9. **Why is the filter a plain class and not a `@Component`?** Spring Boot registers every `Filter` bean as a servlet filter for every request. The JWT filter would run twice, once outside the security chain.
+10. **Why a new `SecurityContext` instead of `getContext().setAuthentication(...)`?** The existing context object may be shared; creating an empty context avoids race conditions and leaks between requests.
+11. **Why STATELESS?** So that no `HttpSession` is created and no context is saved in one. Every request proves itself with its token; any instance of the API can answer.
+12. **401 or 403?** 401: we do not know who you are (no token, invalid or expired token). 403: we know who you are, and you may not do this.
+13. **What does `WWW-Authenticate: Bearer error="invalid_token"` tell a client?** RFC 6750: the token was refused; the client should get a new one (log in again, or refresh in module 04). A bare `Bearer` challenge means: send a token.
+14. **Why is CSRF protection unnecessary here?** CSRF works because the browser adds cookies automatically to a forged request. This API authenticates only with the Authorization header, which JavaScript must set itself and which another site cannot set. If you put the JWT into a cookie, CSRF is back.
+15. **Why does a browser client need CORS, and why must the preflight pass without a token?** The same-origin policy hides answers from other origins unless the API allows them. A request with an Authorization header is not "simple", so the browser sends an `OPTIONS` preflight first, without the token. If the security chain demanded a token there, the SPA could never call the API.
+16. **What is clock skew, and why allow it?** Servers' clocks differ by a few seconds. A small tolerance (30 s here) avoids refusing a token that has just been issued by a server whose clock is ahead, or that expires a moment early.
+17. **How do you log out with a JWT?** The client throws the token away. The server cannot take it back before `exp` without state: a deny list by `jti` or short tokens with refresh tokens (module 04).
